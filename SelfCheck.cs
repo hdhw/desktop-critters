@@ -13,6 +13,7 @@ public static class SelfCheck
             Sprites();
             Words();
             Moves();
+            Fights();
             Cut();
             Task.Run(Online).GetAwaiter().GetResult();
             Console.Out.WriteLine("All checks passed");
@@ -33,6 +34,7 @@ public static class SelfCheck
             Must(look.Sprite.Length == 15 && look.Sprite.All(r => r.Length == 20), look.Name + " is 20x15");
             Must(look.Sprite.SelectMany(r => r).All(k => k is '.' or 'M' || look.Colors.ContainsKey(k)), look.Name + " has all its colors");
             Must(!look.Sprite.Any(r => r.Contains('A')) || look.Colors.ContainsKey('B'), look.Name + " has a glow color");
+            Must(Trick.Has(look.Name), look.Name + " has a trick");
             Must(look.Eyes.Count() == 2, look.Name + " has two eyes");
         }
     }
@@ -90,6 +92,64 @@ public static class SelfCheck
         Settle();
         idle = 700; Pass(1); idle = 0; Pass(1);
         Must(!pet.Scared && !pet.Falling, "it wakes calmly from a nap");
+
+        pet.AskForFood(); Pass(1);
+        Must(pet.Asking, "it asks for food");
+        pet.Press(new(0, 0)); Pass(0.1); pet.Release(); Pass(0.1);
+        Must(pet.Eating, "a click feeds it");
+        Pass(4);
+        Must(!pet.Eating && !pet.Asking, "it finishes eating");
+        pet.AskForFood(); Pass(26);
+        Must(!pet.Asking && !pet.Eating, "ignoring it is fine");
+        foreach (var name in Critter.All.Select(c => c.Name).Append("My picture"))
+        {
+            pet.Name = name;
+            pet.DoTrick();
+            var from = pet.X;
+            for (var end = now + 5; pet.Traveling && now < end;) Pass(0.016);
+            Must(!pet.Traveling && pet.Y == 900 - Pet.H && pet.X >= 0 && pet.X <= 1600 - Pet.W, name + " finishes its trick on screen");
+            Must(pet.X != from || !Trick.Of(name).Travels, name + " goes somewhere");
+        }
+    }
+
+    static void Fights()
+    {
+        var screen = new Rect(0, 0, 1600, 900);
+        double now = 0, floor = 900 - Pet.H;
+        Pet a = new((_, _) => screen, screen) { Name = "Rusty" }, b = new((_, _) => screen, screen) { Name = "Bun" };
+        a.Start(200, floor); b.Start(1000, floor);
+        Pet[] pets = [a, b];
+        var beef = new Beef();
+        bool brawled = false, close = false, nice = true;
+        void Pass(double seconds)
+        {
+            for (var end = now + seconds; now < end;)
+            {
+                now += 0.016;
+                beef.Step(now, pets, nice);
+                foreach (var pet in pets) pet.Step(now, 0, new(0, 0));
+                brawled |= beef.Brawling;
+                close |= beef.Brawling && Math.Abs(a.X - b.X) < 80;
+            }
+        }
+        void Finish(string what) { for (var end = now + 60; beef.Active && now < end;) Pass(0.1); Must(!beef.Active && pets.All(p => p.Role == Role.None && p.Y == floor && p.X >= -60 && p.X <= 1440), what); }
+
+        beef.Start(a, b, now, true); Finish("a fight ends with both on the floor");
+        Must(brawled && close, "they really fight");
+        Must(Math.Abs(a.X - b.X) > 80, "a fight knocks them apart");
+        brawled = false;
+        beef.Start(b, a, now, false); Finish("a weird look can end nicely");
+        Must(!brawled, "making peace has no brawl");
+        beef.Start(a, b, now, true);
+        for (var end = now + 60; !beef.Brawling && now < end;) Pass(0.1);
+        a.Press(new(0, 0)); Pass(0.1);
+        Must(!beef.Active && b.Role == Role.None, "picking one up breaks up the fight");
+        a.Release(); Pass(3);
+        beef.Start(a, b, now, true); Pass(0.1); nice = false; Pass(0.1);
+        Must(!beef.Active, "play nice stops it");
+        nice = true;
+        for (var end = now + 400; !beef.Active && now < end;) Pass(0.1);
+        Must(beef.Active, "fights start on their own");
     }
 
     static void Cut()

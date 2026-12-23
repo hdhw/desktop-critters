@@ -1,11 +1,11 @@
 namespace DesktopCritters;
 
-public enum Mood { Open, Happy, Closed, Scared, Dizzy }
-public enum Fx { None, Hearts, Notes, Stars }
+public enum Mood { Open, Happy, Closed, Scared, Dizzy, Stare, Angry }
+public enum Fx { None, Hearts, Notes, Stars, Sparkles, Drops, Flames, Ink, Cloud }
 
 // Everything the painter needs for one frame. Equal poses are only drawn once.
 public readonly record struct Pose(string Name, double Angle, bool Flip, int Stride, double Wide, double Tall, int Flail, bool Rush, Mood Mood, bool Gasp,
-    double Lift, bool Glow, double Lean, double LookX, double LookY, Fx Fx, double Phase, string Text, double Pop, bool Shadow);
+    double Lift, bool Glow, double Lean, double LookX, double LookY, Fx Fx, double Phase, string Text, double Pop, bool Shadow, int Bowl);
 
 // The critter's behavior, with no window attached, so it can be tested with a pretend clock and cursor.
 public sealed class Pet(Func<double, double, Rect> workArea, Rect screens)
@@ -24,19 +24,24 @@ public sealed class Pet(Func<double, double, Rect> workArea, Rect screens)
     static readonly string[] Pets = ["prrrr", "purrfect", "more pls", "so cozy", "mrrp <3", "best human"];
     static readonly string[] Thrown = ["AGAIN AGAIN", "ow. rude.", "10/10 flight", "i saw the taskbar\nup close", "wheeee"];
     static readonly string[] Gotcha = ["you're BACK", "don't DO that", "i wasn't doing anything", "AMBUSH!! hehe", "you scared me!!"];
+    static readonly string[] Yum = ["yum!! thank u <3", "10/10 snack", "nom nom done", "you're my favorite", "*happy burp*"];
+    static readonly string[] Maybe = ["okay... maybe later", "it's fine. i'm fine.", "i'll save it for later"];
     static readonly string[] Bumps = ["ow.", "nailed it", "10/10 landing", "gravity works"];
 
-    enum Quirk { Dance, Yawn, Sneeze, Twirl }
+    enum Quirk { Dance, Yawn, Sneeze, Twirl, Trick }
+    enum Meal { None, Asking, Eating }
 
     readonly Random random = new();
     readonly List<(double Time, Point Spot)> trail = [];
     double speed, drift, impact, angle, home, target, strokes;
     double landed = -9, hopped = -9, loved = -9, dizzy = -9, quirkStart = -9, saidAt = -9, sayUntil = -9;
-    double blinkAt = 3, walkAt = 60, talkAt = 180, quirkAt = 20, peekAt;
+    double blinkAt, walkAt, talkAt, quirkAt, hungryAt, mealAt, tripFrom, tripAt, peekAt;
     double? scaredAt;
-    bool dragged, leaping, thrown, flip;
+    bool dragged, leaping, thrown, flip, traveling;
+    Meal meal;
     Quirk quirk;
     string text = "";
+    string? landingLine;
     Point? pointer;
     (Point Cursor, double X, double Y)? grab;
 
@@ -48,33 +53,111 @@ public sealed class Pet(Func<double, double, Rect> workArea, Rect screens)
     public bool Busy { get; set; }
     public bool Falling { get; private set; }
     public bool Roaming { get; private set; }
+    public Role Role { get; private set; }
+    public bool Held => grab != null;
+    public bool Free { get; private set; }
+    public bool Arrived => Math.Abs(target - X) <= 1;
+    public bool Asking => meal == Meal.Asking;
+    public bool Eating => meal == Meal.Eating;
+    public bool Traveling => traveling;
     public bool Scared => scaredAt != null;
     public string Saying => Now < sayUntil ? text : "";
     public double Delay { get; private set; } = 15;
     public event Action? WantsToPeek;
 
-    public void Start(double x, double y)
+    // Timers count from now, since critters can join long after the app opened.
+    public void Start(double x, double y, double now = 0)
     {
-        (X, Y) = (x, y);
+        (X, Y, Now) = (x, y, now);
         home = target = x;
-        peekAt = Between(300, 600);
+        (blinkAt, walkAt, talkAt, quirkAt) = (now + 3, now + Between(40, 120), now + Between(120, 420), now + Between(15, 40));
+        (hungryAt, peekAt) = (now + Between(600, 2400), now + Between(300, 600));
     }
 
     double Between(double low, double high) => low + random.NextDouble() * (high - low);
     string Any(string[] lines) => lines[random.Next(lines.Length)];
 
-    public void Say(string line)
+    public void Say(string line, double seconds = 5)
     {
         if (Quiet) return;
-        (text, saidAt, sayUntil) = (line, Now, Now + 5);
+        (text, saidAt, sayUntil) = (line, Now, Now + seconds);
+    }
+
+    // Beef.cs directs a squabble through these.
+    public void Engage(Role role, double? towards = null)
+    {
+        StopTravel();
+        (Role, meal, quirkStart, target, home) = (role, Meal.None, -9, X, X);
+        if (towards is { } other) flip = other > X;
+    }
+
+    public void Disengage()
+    {
+        if (Role == Role.None) return;
+        Role = Role.None;
+        if (!Falling && !Held) home = target = X;
+        quirkAt = Math.Max(quirkAt, Now + 10);
+    }
+
+    public void GoTo(double x) => target = x;
+    public void PutAt(double x) => X = target = home = Math.Clamp(x, Area.Left, Math.Max(Area.Left, Area.Right - W));
+
+    public void Launch(double push, string line)
+    {
+        (Role, drift, speed, impact, angle) = (Role.Meet, push, -190 * Px, 0, 0);
+        (Falling, thrown, landingLine) = (true, true, line);
+    }
+
+    public void Love(string? line = null)
+    {
+        loved = Now;
+        if (line != null) Say(line);
+    }
+
+    // Being hungry is only for fun: ignoring the bowl has no downside.
+    public void AskForFood()
+    {
+        StopTravel();
+        (meal, mealAt, quirkStart, target) = (Meal.Asking, Now, -9, X);
+        Say($"{Trick.Of(Name).Food} pls?", 25);
+    }
+
+    public void Feed()
+    {
+        if (Falling || grab != null || Scared || Eating) return;
+        Role = Role.None;
+        StopTravel();
+        (Roaming, meal, mealAt, quirkStart, target) = (false, Meal.Eating, Now, -9, X);
+        hungryAt = Now + Between(3600, 5400);
+        Say("nom nom nom", 3);
+    }
+
+    void StopTravel()
+    {
+        if (traveling) (traveling, home, target) = (false, X, X);
+    }
+
+    public void DoTrick()
+    {
+        var trick = Trick.Of(Name);
+        (quirk, quirkStart) = (Quirk.Trick, Now);
+        Say(trick.Line, 3);
+        if (!trick.Travels) return;
+        var area = Area;
+        double room = Math.Max(area.Left, area.Right - W), step = Between(25, 45) * Px;
+        var goLeft = X - step >= area.Left && (X + step > room || random.Next(2) == 0);
+        target = Math.Clamp(X + (goLeft ? -step : step), area.Left, room);
+        (traveling, tripFrom, tripAt) = (true, X, Now);
     }
 
     public void Press(Point cursor)
     {
         trail.Clear();
+        (Role, landingLine) = (Role.None, null);
         grab = (cursor, X, Y);
         dragged = Falling;
-        Falling = Roaming = leaping = thrown = false;
+        Falling = Roaming = leaping = thrown = traveling = false;
+        target = home = X;
         (scaredAt, drift, angle, quirkStart) = (null, 0, 0, -9);
     }
 
@@ -95,11 +178,14 @@ public sealed class Pet(Func<double, double, Rect> workArea, Rect screens)
         grab = null;
         if (!dragged)
         {
+            if (Asking) { Feed(); return; }
+            if (Eating) return;
             hopped = Now;
             Say(Any(Pokes));
             return;
         }
         home = target = X;
+        meal = Meal.None;
         (Falling, impact) = (true, 0);
         (drift, speed) = Fling();
         thrown = Math.Abs(drift) > 100 * Px;
@@ -127,7 +213,7 @@ public sealed class Pet(Func<double, double, Rect> workArea, Rect screens)
 
     public void StopStroking() => (strokes, pointer) = (0, null);
 
-    Rect Area => workArea(X + W / 2, Y + H - Px);
+    public Rect Area => workArea(X + W / 2, Y + H - Px);
 
     void Fall(double dt)
     {
@@ -149,10 +235,11 @@ public sealed class Pet(Func<double, double, Rect> workArea, Rect screens)
         Falling = false;
         (drift, angle, home, target) = (0, 0, X, X);
         if (leaping) Say(Any(Gotcha));
-        else if (thrown) Say(Any(Thrown));
+        else if (thrown) Say(landingLine ?? Any(Thrown));
         else if (impact > 300 * Px) Say(Any(Bumps));
         if (!leaping && impact > 300 * Px) dizzy = Now;
         leaping = thrown = false;
+        landingLine = null;
     }
 
     // Solves for the launch speed that puts the critter on the cursor after `flight` seconds.
@@ -170,7 +257,7 @@ public sealed class Pet(Func<double, double, Rect> workArea, Rect screens)
     {
         if (idle is > RoamAfter and <= SleepAfter)
         {
-            if (!Roaming) (Roaming, walkAt) = (true, Now);
+            if (!Roaming) (Roaming, walkAt, meal, traveling) = (true, Now, Meal.None, false);
             if (Math.Abs(target - X) > 1 || Now <= walkAt) return;
             var area = Area;
             target = Between(area.Left, Math.Max(area.Left, area.Right - W));
@@ -194,11 +281,22 @@ public sealed class Pet(Func<double, double, Rect> workArea, Rect screens)
         var asleep = idle > SleepAfter;
         if (grab == null && !Falling)
         {
-            Roam(idle);
+            if (Role == Role.None) Roam(idle);
             if (scaredAt is { } since && now - since > 0.5) Leap(cursor);
         }
-        var calm = !asleep && grab == null && !Falling && !Roaming && scaredAt == null;
-        if (calm)
+        var calm = !asleep && grab == null && !Falling && !Roaming && scaredAt == null && Role == Role.None;
+        if (Asking && now - mealAt > 25)
+        {
+            (meal, hungryAt) = (Meal.None, now + Between(3600, 5400));
+            Say(Any(Maybe));
+        }
+        if (Eating && now - mealAt > 3.2)
+        {
+            (meal, loved) = (Meal.None, now);
+            Say(Any(Yum));
+        }
+        if (traveling && Math.Abs(target - X) <= 1) (traveling, home) = (false, X);
+        if (calm && meal == Meal.None && !traveling)
         {
             if (now > walkAt) (target, walkAt) = (Math.Max(Area.Left, home - Between(0, 40) * Px), now + Between(60, 180));
             if (now > peekAt)
@@ -215,20 +313,30 @@ public sealed class Pet(Func<double, double, Rect> workArea, Rect screens)
         var walking = !asleep && grab == null && !Falling && scaredAt == null && Math.Abs(target - X) > 1;
         if (walking)
         {
-            var step = Px * (Roaming ? 24 : 14) * dt;
+            if (tripAt < 0) (tripFrom, tripAt) = (X, now);
+            var step = Px * (traveling ? 32 : Roaming || Role != Role.None ? 24 : 14) * dt;
             flip = target > X;
             X += Math.Clamp(target - X, -step, step);
         }
+        else tripAt = -1;
         if (now > blinkAt + 0.15) blinkAt = now + Between(2, 6);
         double hop = now - hopped, love = now - loved;
-        if (calm && !walking && !Busy && hop > 1 && love > 1.5 && now > quirkAt)
+        var free = calm && meal == Meal.None && !walking && !Busy && hop > 1 && love > 1.5;
+        Free = free && now - quirkStart > 2.4 && now - sayUntil > 0;
+        if (free && now > hungryAt) AskForFood();
+        else if (free && now > quirkAt)
         {
-            (quirk, quirkStart, quirkAt) = ((Quirk)random.Next(4), now, now + Between(25, 70));
-            if (quirk == Quirk.Dance) Say("♪");
+            quirkAt = now + Between(25, 70);
+            if (random.Next(2) == 0) DoTrick();
+            else
+            {
+                (quirk, quirkStart) = ((Quirk)random.Next(4), now);
+                if (quirk == Quirk.Dance) Say("♪");
+            }
         }
-        var quirking = calm && !walking && now - quirkStart < 2.4;
-        var lively = Falling || grab != null || scaredAt != null || now - landed < 0.3;
-        Delay = lively ? 15 : walking || hop < 0.9 || love < 1.4 || quirking || now - dizzy < 1.6 || now - saidAt < 0.2 ? 33 : 100;
+        var quirking = calm && !walking && meal == Meal.None && now - quirkStart < 2.4;
+        var lively = Falling || Role == Role.Brawl || traveling || grab != null || scaredAt != null || now - landed < 0.3;
+        Delay = lively ? 15 : walking || Eating || Role != Role.None || hop < 0.9 || love < 1.4 || quirking || now - dizzy < 1.6 || now - saidAt < 0.2 ? 33 : 100;
         return Pose(cursor, asleep, walking, quirking);
     }
 
@@ -278,21 +386,77 @@ public sealed class Pet(Func<double, double, Rect> workArea, Rect screens)
                     if (text != "achoo!") Say("achoo!");
                     (wide, tall, mood, gasp) = (1.22, 0.75, Mood.Closed, true);
                     break;
+                case Quirk.Trick:
+                    var trick = Trick.Of(Name);
+                    var ease = Math.Clamp(Math.Min(act, 2.4 - act) * 6, 0, 1);
+                    if (!trick.Travels) (fx, phase) = (trick.Fx, act / 2.4);
+                    if (trick.Act == Act.Hide) (wide, tall, mood) = (1 + 0.12 * ease, 1 - 0.55 * ease, Mood.Closed);
+                    if (trick.Act == Act.Puff) (wide, tall, gasp, mood) = (1 + 0.08 * Math.Sin(act * 12) * ease, 1 + 0.1 * ease, ease > 0.5, Mood.Happy);
+                    if (trick.Act == Act.Peck) (tall, lean, mood) = (1 - 0.22 * Math.Max(0, Math.Sin(act * 16)) * ease, 1.5 * Math.Max(0, Math.Sin(act * 16)) * (flip ? 1 : -1), Mood.Happy);
+                    if (trick.Act == Act.Wobble)
+                    {
+                        var jelly = Math.Sin(act * 16) * (1 - act / 2.4);
+                        (wide, tall, lean, mood) = (1 + 0.18 * jelly, 1 - 0.18 * jelly, jelly, Mood.Happy);
+                    }
+                    break;
                 case Quirk.Twirl when act < 1.2:
                     wide = Math.Max(0.15, Math.Abs(Math.Cos(act / 1.2 * Math.PI * 4)));
                     (turned, mood) = (flip ^ Math.Cos(act / 1.2 * Math.PI * 4) < 0, Mood.Happy);
                     break;
             }
         }
-        if (walking) lift = (int)(now * 7) % 2 * Px;
+        var tilt = 0.0;
+        var stride = walking ? (int)(now * 7) % 4 : -1;
+        if (walking)
+        {
+            var way = Trick.Of(Name);
+            double gone = Math.Abs(X - tripFrom), left = Math.Abs(target - X), ease = Math.Min(1, Math.Min(gone, left) / (6 * Px));
+            if (way.Act == Act.Hop)
+            {
+                var up = Math.Abs(Math.Sin((now - tripAt) * 8));
+                (lift, wide, tall, stride) = (up * (traveling ? 30 : 14) * ease, 1.1 - 0.18 * up, 0.9 + 0.2 * up, -1);
+            }
+            else if (way.Act == Act.Fly)
+            {
+                (lift, stride) = ((24 + Math.Sin(now * 5) * 6) * ease, -1);
+                wide = 1 + Math.Sin(now * 22) * 0.05;
+            }
+            else if (traveling && way.Act == Act.Slide) (tilt, stride) = ((flip ? 82 : -82) * ease, -1);
+            else if (traveling && way.Act == Act.Roll) (tilt, stride) = (Math.Sign(target - tripFrom) * 720 * gone / Math.Max(1, gone + left), -1);
+            else lift = (int)(now * 7) % 2 * Px;
+            if (traveling)
+            {
+                mood = Mood.Happy;
+                if (way.Fx != Fx.None) (fx, phase) = (way.Fx, (now - tripAt) / 2 % 1);
+            }
+        }
+        var look = cursor - new Point(X + W / 2, Y + H - 8 * Px);
+        var reach = Math.Max(120, look.Length);
+        var glance = new Point(Snap(look.X / reach * 0.6, 5), Snap(look.Y / reach * 0.5, 5));
+        if (!airborne && !walking && love >= 1)
+        {
+            if (Role is Role.Stare or Role.Mad) (mood, glance) = (Role == Role.Stare ? Mood.Stare : Mood.Angry, new(flip ? 0.6 : -0.6, 0));
+            if (Role == Role.Mad) lean = Math.Sin(now * 40) * 0.4;
+            if (Role == Role.Brawl) (mood, fx, phase, lean, lift, wide) = (Mood.Angry, Fx.Cloud, (int)(now * 12) % 1000, Math.Sin(now * 33) * 3, Math.Abs(Math.Sin(now * 21)) * 14, 1);
+        }
+        var bowl = 0;
+        if (Asking)
+        {
+            (bowl, turned) = (1, false);
+            lift = Math.Abs(Math.Sin(now * 5)) * 5;
+        }
+        if (Eating)
+        {
+            var bite = now - mealAt;
+            (bowl, turned, mood) = (4 - (int)Math.Min(3, bite), false, Mood.Happy);
+            (gasp, lean) = ((int)(bite * 7) % 2 == 0, -1.2 - Math.Sin(bite * 22) * 0.6);
+        }
 
         var rush = Falling && speed > 90 * Px;
         var words = rush ? new string('a', Math.Min(12, 2 + (int)(speed / (60 * Px)))) + "!" : asleep ? new string('z', 1 + (int)now % 3)
             : Busy ? "thinking" + new string('.', 1 + (int)(now * 2) % 3) : Saying;
         var pop = rush || asleep || Busy ? 1 : Math.Min(1, 0.6 + (now - saidAt) * 3);
-        var look = cursor - new Point(X + W / 2, Y + H - 8 * Px);
-        var reach = Math.Max(120, look.Length);
-        return new(Name, thrown && Falling ? angle : 0, turned, walking ? (int)(now * 7) % 4 : -1, wide, tall, airborne || crouch ? (int)(now * 14) % 4 : 0, rush, mood, gasp,
-            lift, !asleep && (int)(now * 1.8) % 2 == 0, lean, Snap(look.X / reach * 0.6, 5), Snap(look.Y / reach * 0.5, 5), fx, fx == Fx.None ? 0 : phase, words, words == "" ? 1 : pop, !airborne);
+        return new(Name, thrown && Falling ? angle : tilt, turned, stride, wide, tall, airborne || crouch ? (int)(now * 14) % 4 : 0, rush, mood, gasp,
+            lift, !asleep && (int)(now * 1.8) % 2 == 0, lean, glance.X, glance.Y, fx, fx == Fx.None ? 0 : phase, words, words == "" ? 1 : pop, !airborne, bowl);
     }
 }

@@ -8,7 +8,11 @@ You can throw them.
 
 ![A critter being thrown](docs/throw.gif)
 
-![Walking, jumping, being petted, dancing, falling, getting dizzy, yawning and napping](docs/tricks.gif)
+They have beef.
+
+![Two critters staring, brawling in a dust cloud, and making up](docs/fight.gif)
+
+![Eating, rolling, breathing fire, sliding, walking, jumping, dancing and more](docs/tricks.gif)
 
 ## Get one
 
@@ -20,8 +24,11 @@ The exe isn't signed, so Windows may warn you the first time you open it.
 
 - **Click** for a hop, **rub** with the mouse for hearts, **drag** to carry, **swing and let go** to throw.
 - Their eyes follow your cursor, and now and then they dance, yawn, sneeze or twirl.
+- Each one has its own trick: bunnies hop, bees fly, the penguin belly-slides, the donut rolls.
+- Sometimes they pull out a food bowl. Click to feed them, or don't. There's no penalty.
+- Bring out up to 6 at once. If one stares at another too weirdly, they may fight, then make up. Pick one up to break it up, or turn on **Play nice** in the menu.
 - After a minute away they roam your screen. Come back and they panic and jump at your cursor.
-- **Right-click** to pick a critter, mute it, or change the settings. Opening the exe again also brings up the menu.
+- **Right-click** to choose critters, give a snack, mute them, or change the settings. Opening the exe again also brings up the menu.
 
 ## Chat with Fo
 

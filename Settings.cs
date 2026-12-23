@@ -5,7 +5,10 @@ namespace DesktopCritters;
 
 public sealed class Settings
 {
+    // Version 2.0 saved a single critter under this name.
     public string? Critter { get; set; }
+    public List<string> Critters { get; set; } = [];
+    public bool PlayNice { get; set; }
     public bool Peek { get; set; } = true;
     public bool Dark { get; set; }
     public bool StartupAsked { get; set; }
@@ -16,7 +19,13 @@ public sealed class Settings
 
     public static Settings Load()
     {
-        try { return JsonSerializer.Deserialize<Settings>(File.ReadAllText(FilePath)) ?? new(); }
+        try
+        {
+            var settings = JsonSerializer.Deserialize<Settings>(File.ReadAllText(FilePath)) ?? new();
+            if (settings.Critter is { } single && settings.Critters.Count == 0) settings.Critters.Add(single);
+            settings.Critter = null;
+            return settings;
+        }
         catch (Exception error) when (error is IOException or JsonException or UnauthorizedAccessException) { return new(); }
     }
 

@@ -27,9 +27,8 @@ public static class Program
         var settings = Settings.Load();
         Theme.Apply(settings.Dark);
         Startup.Prepare(settings);
-        var pet = new PetWindow(settings);
-        pet.Show();
-        new Thread(() => { while (again.WaitOne()) app.Dispatcher.BeginInvoke(pet.OpenMenu); }) { IsBackground = true }.Start();
+        var den = new Den(settings);
+        new Thread(() => { while (again.WaitOne()) app.Dispatcher.BeginInvoke(() => den.OpenMenu()); }) { IsBackground = true }.Start();
         app.Exit += (_, _) => SecretLink.CloseAll();
         return app.Run();
     }

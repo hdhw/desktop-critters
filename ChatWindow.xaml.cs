@@ -7,7 +7,7 @@ namespace DesktopCritters;
 
 public partial class ChatWindow : Window
 {
-    readonly Pet pet;
+    Pet pet;
     readonly Settings settings;
     readonly DispatcherTimer dots = new() { Interval = TimeSpan.FromMilliseconds(350) };
     string? conversation, command;
@@ -40,7 +40,11 @@ public partial class ChatWindow : Window
         Theme.Apply(dark);
     }
 
-    public void Wear(string name, ImageSource icon) => (NameLabel.Text, Face.Source) = (name, icon);
+    // The critter that opened the chat does the talking, unless another one is still waiting for Fo.
+    public void Wear(Pet owner, ImageSource icon)
+    {
+        if (!pet.Busy) (pet, NameLabel.Text, Face.Source) = (owner, owner.Name, icon);
+    }
 
     // Fills the chat for the README picture.
     public void Demo()

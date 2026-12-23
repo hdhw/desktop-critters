@@ -57,11 +57,15 @@ public static class Previews
             f >= 30 ? Walk(look.Name, now) : Still(look.Name, now) with { Mood = (f + n * 4) % 45 < 3 ? Mood.Closed : Mood.Open, LookX = Math.Sin(now * 3) * 0.5 }))).ToArray());
         Grid(folder, "tricks", 4, 200, 45,
         [
-            ("walks", (now, _) => Walk("Waddle", now)),
+            ("eats", (now, _) => Still("Bun", now) with { Mood = Mood.Happy, Bowl = 4 - (int)Math.Min(3, now), Gasp = (int)(now * 7) % 2 == 0, Lean = -1.2 - Math.Sin(now * 22) * 0.6, Text = "nom nom nom" }),
+            ("rolls", (now, _) => Still("Sprinkle", now) with { Angle = now * 240, Mood = Mood.Happy }),
+            ("breathes fire", (now, _) => Still("Cinder", now) with { Mood = Mood.Happy, Gasp = true, Fx = Fx.Flames, Phase = now % 1, Text = "rawr!!" }),
+            ("belly slides", (now, _) => Still("Waddle", now) with { Angle = -82, Mood = Mood.Happy }),
+            ("walks", (now, _) => Walk("Nugget", now)),
             ("jumps", (now, _) => { var up = Math.Abs(Math.Sin(now * 7)); return Still("Lily", now) with { Mood = Mood.Happy, Fx = Fx.Hearts, Phase = now % 1, Lift = up * 25, Wide = 1.12 - 0.24 * up, Tall = 0.85 + 0.3 * up }; }),
             ("loves pets", (now, _) => Still("Rusty", now) with { Mood = Mood.Happy, Fx = Fx.Hearts, Phase = now / 1.5 % 1, Text = "prrrr" }),
             ("dances", (now, _) => Still("Avo", now) with { Mood = Mood.Happy, Fx = Fx.Notes, Phase = now / 3 % 1, Lean = Math.Sin(now * 9) * 1.6, Lift = Math.Abs(Math.Sin(now * 9)) * 6, Text = "♪" }),
-            ("falls", (now, f) => Still("Cinder", now) with { Mood = Mood.Scared, Gasp = true, Rush = true, Flail = f % 4, Wide = 0.9, Tall = 1.15, Text = "aaaaaaaa!", Shadow = false }),
+            ("falls", (now, f) => Still("Bit", now) with { Mood = Mood.Scared, Gasp = true, Rush = true, Flail = f % 4, Wide = 0.9, Tall = 1.15, Text = "aaaaaaaa!", Shadow = false }),
             ("gets dizzy", (now, _) => Still("Orbit", now) with { Mood = Mood.Dizzy, Fx = Fx.Stars, Phase = now / 3 * Math.Tau / 9 * 4 }),
             ("yawns", (now, _) => { var up = Math.Max(0, Math.Sin(now * 2)); return Still("Mooni", now) with { Mood = Mood.Closed, Gasp = up > 0.35, Tall = 1 + 0.14 * up, Wide = 1 - 0.06 * up }; }),
             ("naps", (now, _) => Still("Truffle", now) with { Mood = Mood.Closed, Text = new string('z', 1 + (int)now % 3) }),
@@ -87,19 +91,42 @@ public static class Previews
             Shoot(scene, Path.Combine(folder, $"throw_{f:000}.png"));
         }
 
+        var ring = new Rect(0, 0, 900, 230);
+        Pet[] pair = [new((_, _) => ring, ring) { Name = "Rusty" }, new((_, _) => ring, ring) { Name = "Lily" }];
+        PetView[] faces = [new(), new()];
+        var beef = new Beef();
+        var arena = new Canvas { Width = ring.Width, Height = ring.Height, Background = Paper, ClipToBounds = true };
+        for (var i = 0; i < 2; i++)
+        {
+            pair[i].Start(220 + i * 210, ring.Bottom - Pet.H);
+            arena.Children.Add(faces[i]);
+        }
+        beef.Start(pair[0], pair[1], 0, true);
+        for (var f = 0; f < 240 && (beef.Active || f < 5); f++)
+        {
+            for (var i = 1; i <= 4; i++)
+            {
+                var now = (f + i / 4.0) / Fps;
+                beef.Step(now, pair, true);
+                for (var n = 0; n < 2; n++) faces[n].Show(pair[n].Step(now, 0, new(450, 100)));
+            }
+            for (var n = 0; n < 2; n++) { Canvas.SetLeft(faces[n], pair[n].X); Canvas.SetTop(faces[n], pair[n].Y); }
+            Shoot(arena, Path.Combine(folder, $"fight_{f:000}.png"));
+        }
+
         foreach (var dark in new[] { false, true })
         {
             Theme.Apply(dark);
             var settings = new Settings { Dark = dark };
             var chat = new ChatWindow(new Pet((_, _) => stage, stage), settings) { Left = -9999, ShowActivated = false };
-            chat.Wear("Rusty", PetView.Icon(Critter.All.First(c => c.Name == "Rusty")));
+            chat.Wear(new Pet((_, _) => stage, stage) { Name = "Rusty" }, PetView.Icon(Critter.All.First(c => c.Name == "Rusty")));
             chat.Demo();
             chat.Show();
             Dispatch(400);
             Shoot((FrameworkElement)chat.Content, Path.Combine(folder, dark ? "chat_dark.png" : "chat_light.png"));
             chat.Hide();
             var menu = new MenuWindow(settings) { Left = -9999, ShowActivated = false };
-            menu.Fill(Critter.All.Select(c => (c.Name, PetView.Icon(c))), "Rusty", false);
+            menu.Fill(Critter.All.Select(c => (c.Name, PetView.Icon(c))), new[] { "Rusty", "Bun" }, false);
             menu.Show();
             Dispatch(100);
             Shoot((FrameworkElement)menu.Content, Path.Combine(folder, dark ? "menu_dark.png" : "menu_light.png"));

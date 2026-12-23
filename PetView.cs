@@ -9,7 +9,8 @@ public sealed class PetView : FrameworkElement
     static readonly Brush Dark = Paint("#1c1b3a"), White = Paint("#ffffff"), Pink = Paint("#ff9ecb"), Gold = Paint("#ffd75e"), Lilac = Paint("#a98bff"), Shade = Paint("#38201c40");
     static readonly Pen Outline = Frozen(new Pen(Pink, 2.5));
     static readonly Typeface Font = new(new FontFamily("Segoe UI"), FontStyles.Normal, FontWeights.Bold, FontStretches.Normal);
-    static readonly string[] Heart = ["K.K", "KKK", ".K."], Note = [".KK", ".K.", "KK."], Star = [".K.", "KKK", ".K."];
+    static readonly string[] Heart = ["K.K", "KKK", ".K."], Note = [".KK", ".K.", "KK."], Star = [".K.", "KKK", ".K."], Droplet = [".K.", "KKK", "KKK"], Flame = [".K.", "KK.", "KKK"];
+    static readonly Brush Rain = Paint("#6fc3ff"), Fire = Paint("#ff8a3d"), InkBlot = Paint("#4b4a7d"), Dish = Paint("#ff8fbd"), Rim = Paint("#c9568a"), Dust = Paint("#f6effa"), DustEdge = Paint("#b9a8d0");
 
     // Critters stay crisp without smoothing, while the speech bubble and shadow need it.
     readonly DrawingVisual shadow = new(), sprite = new(), bubble = new();
@@ -42,9 +43,13 @@ public sealed class PetView : FrameworkElement
             else DrawCritter(dc, pose, Critter.All.First(c => c.Name == pose.Name));
             dc.Pop();
             DrawFx(dc, pose);
+            if (pose.Bowl > 0) DrawBowl(dc, pose);
         }
         using (var dc = bubble.RenderOpen())
+        {
+            if (pose.Fx == Fx.Cloud) DrawCloud(dc, pose);
             if (pose.Text != "") DrawBubble(dc, pose);
+        }
     }
 
     // Critters are drawn on a 20x15 grid, then squashed, spun around their middle, and set down on the floor.
@@ -116,6 +121,17 @@ public sealed class PetView : FrameworkElement
                     block(x, y - 0.4, 2, 2.6, White);
                     block(x + 0.6 + side, y + 0.5 + pose.LookY, 0.8, 0.8, Dark);
                     break;
+                case Mood.Stare:
+                    block(x - 0.2, y + 0.3, 2.4, 0.5, Dark);
+                    block(x + side * 0.3, y + 0.5, 2, 1.5, Dark);
+                    block(x + 0.7 + side, y + 0.9, 0.7, 0.7, White);
+                    break;
+                case Mood.Angry:
+                    block(x + side * 0.4, y - 0.1, 2, 2.3, Dark);
+                    block(x + 0.8 + side, y + 0.4, 0.8, 0.8, White);
+                    // Brows slope down toward the middle of the face.
+                    for (var i = 0; i < 5; i++) block(x - 0.2 + i * 0.5, y - (x < look.Eyes.Average() ? 1.5 - i * 0.25 : 0.5 + i * 0.25), 0.6, 0.6, Dark);
+                    break;
                 case Mood.Dizzy:
                     for (var i = 0; i < 4; i++)
                     {
@@ -150,10 +166,54 @@ public sealed class PetView : FrameworkElement
             var x = i switch { 0 => 38.0, 1 => 168, _ => 48 + Math.Sin(rise * 9) * 4 };
             if (pose.Fx == Fx.Hearts) Shape(Heart, x, 150 - rise * 55 - i * 6, Pink, i == 2 ? 3 : Px);
             if (pose.Fx == Fx.Notes) Shape(Note, x + Math.Sin(rise * 8) * 6, 150 - rise * 55, i == 1 ? Pink : Lilac, 4);
+            if (pose.Fx == Fx.Sparkles) Shape(Star, x + Math.Sin(rise * 6 + i) * 8, 146 - rise * 50 - i * 8, i == 1 ? Pink : Gold, 4 - i % 2);
+            if (pose.Fx == Fx.Drops) Shape(Droplet, x + (i - 1) * rise * 10, 96 + rise * 70, Rain, 3);
+            if (pose.Fx is Fx.Flames or Fx.Ink)
+            {
+                // Breathed out to the side the critter faces.
+                var away = 46 + rise * 40;
+                Shape(pose.Fx == Fx.Flames ? Flame : Heart[1..].Append(".K.").ToArray(), pose.Flip ? W / 2 + away - 10 : W / 2 - away - 5, 150 - rise * 18 + (i - 1) * 7, pose.Fx == Fx.Ink ? InkBlot : i == 1 ? Gold : Fire, 3 + rise * 3);
+            }
             if (pose.Fx != Fx.Stars) continue;
             var turn = pose.Phase * 9 + i * Math.Tau / 3;
             Shape(Star, 104 + Math.Cos(turn) * 48, 106 + Math.Sin(turn) * 7, Gold, 4);
         }
+    }
+
+    // A tumbling dust cloud. Each step shuffles the puffs the same way every time.
+    static void DrawCloud(DrawingContext dc, Pose pose)
+    {
+        double Mix(double i) => Math.Abs(Math.Sin(i * 12.9 + pose.Phase * 78.2) * 43758.5) % 1;
+        for (var layer = 0; layer < 2; layer++)
+            for (var i = 0; i < 9; i++)
+            {
+                var turn = i * Math.Tau / 9;
+                var size = 13 + Mix(i) * 9;
+                var spot = new Point(W / 2 + Math.Cos(turn) * (38 + Mix(i + 20) * 14), H - 34 + Math.Sin(turn) * (20 + Mix(i + 40) * 8));
+                dc.DrawEllipse(layer == 0 ? DustEdge : Dust, null, spot, layer == 0 ? size + 2 : size, layer == 0 ? size + 2 : size);
+            }
+        for (var i = 0; i < 3; i++)
+        {
+            double x = 40 + Mix(i + 60) * 130, y = H - 95 + Mix(i + 80) * 70, size = 4 + i % 2;
+            dc.DrawRectangle(i == 1 ? Pink : Gold, null, new Rect(x - size * 1.5, y - size / 2, size * 3, size));
+            dc.DrawRectangle(i == 1 ? Pink : Gold, null, new Rect(x - size / 2, y - size * 1.5, size, size * 3));
+        }
+    }
+
+    // Bowl 1 is empty; 2 to 4 is how full it is.
+    static void DrawBowl(DrawingContext dc, Pose pose)
+    {
+        const double left = 14, floor = H - 2;
+        var snack = Paint(Trick.Of(pose.Name).Snack);
+        for (var row = 0; row < pose.Bowl - 1; row++)
+        {
+            dc.DrawRectangle(Rim, null, new Rect(left + 7 + row * 5, floor - 21 - row * 5, 30 - row * 10, 6));
+            dc.DrawRectangle(snack, null, new Rect(left + 9 + row * 5, floor - 19 - row * 5, 26 - row * 10, 5));
+        }
+        dc.DrawRectangle(Rim, null, new Rect(left, floor - 16, 44, 5));
+        dc.DrawRectangle(Dish, null, new Rect(left + 3, floor - 11, 38, 6));
+        dc.DrawRectangle(Rim, null, new Rect(left + 7, floor - 5, 30, 5));
+        dc.DrawRectangle(White, null, new Rect(left + 19, floor - 10, 6, 4));
     }
 
     static void DrawBubble(DrawingContext dc, Pose pose)

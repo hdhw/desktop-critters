@@ -10,8 +10,10 @@ public partial class MenuWindow : Window
     readonly HashSet<string> taken = new(StringComparer.OrdinalIgnoreCase);
     bool filling;
 
-    public event Action? AskFo;
-    public event Action<string>? Picked, Added;
+    public event Action? AskFo, Fed;
+    public event Action<string>? Added;
+    // Answers whether that critter ended up on screen.
+    public Func<string, bool, bool>? Picked;
     public event Action<bool>? Hushed;
 
     public MenuWindow(Settings settings)
@@ -21,9 +23,11 @@ public partial class MenuWindow : Window
         Deactivated += (_, _) => Hide();
         PreviewKeyDown += (_, e) => { if (e.Key == Key.Escape) Hide(); };
         Ask.Click += (_, _) => { Hide(); AskFo?.Invoke(); };
+        Snack.Click += (_, _) => { Hide(); Fed?.Invoke(); };
         Add.Click += (_, _) => { Hide(); AddCritter(); };
         Bye.Click += (_, _) => Application.Current.Shutdown();
         Toggle(Quiet, on => Hushed?.Invoke(on));
+        Toggle(Nice, on => { settings.PlayNice = on; settings.Save(); });
         Toggle(Peeking, on => { settings.Peek = on; settings.Save(); });
         Toggle(Boot, on => Startup.Enabled = on);
     }
@@ -38,14 +42,15 @@ public partial class MenuWindow : Window
     void Label()
     {
         Quiet.Content = Quiet.IsChecked == true ? "Shh: no talking" : "Shh: off";
+        Nice.Content = Nice.IsChecked == true ? "Play nice: no fights" : "Play nice: off";
         Peeking.Content = "Peeking at your screen: " + (Peeking.IsChecked == true ? "on" : "off");
         Boot.Content = "Start with Windows: " + (Boot.IsChecked == true ? "on" : "off");
     }
 
-    public void Fill(IEnumerable<(string Name, ImageSource Icon)> critters, string choice, bool quiet)
+    public void Fill(IEnumerable<(string Name, ImageSource Icon)> critters, ICollection<string> chosen, bool quiet)
     {
         filling = true;
-        (Quiet.IsChecked, Peeking.IsChecked, Boot.IsChecked) = (quiet, settings.Peek, Startup.Enabled);
+        (Quiet.IsChecked, Nice.IsChecked, Peeking.IsChecked, Boot.IsChecked) = (quiet, settings.PlayNice, settings.Peek, Startup.Enabled);
         Label();
         filling = false;
         Critters.Children.Clear();
@@ -56,9 +61,15 @@ public partial class MenuWindow : Window
             var stack = new StackPanel();
             stack.Children.Add(new Image { Source = icon, Width = 60, Height = 45 });
             stack.Children.Add(new TextBlock { Text = name, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 4, 0, 0), FontSize = 12 });
-            var button = new RadioButton { Style = (Style)FindResource("Item"), Content = stack, IsChecked = name == choice, Padding = new Thickness(6), HorizontalContentAlignment = HorizontalAlignment.Center };
+            var button = new CheckBox { Style = (Style)FindResource("Item"), Content = stack, IsChecked = chosen.Contains(name), Padding = new Thickness(6), HorizontalContentAlignment = HorizontalAlignment.Center };
             AutomationProperties.SetName(button, name);
-            button.Checked += (_, _) => Picked?.Invoke(name);
+            Toggle(button, on =>
+            {
+                var result = Picked!(name, on);
+                filling = true;
+                button.IsChecked = result;
+                filling = false;
+            });
             Critters.Children.Add(button);
         }
     }
