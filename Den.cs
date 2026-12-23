@@ -6,7 +6,7 @@ namespace DesktopCritters;
 // Home of every critter on screen, plus the one menu, chat, and clock they share.
 public sealed class Den
 {
-    const int Room = 6;
+    const int Room = 12;
     readonly Stopwatch clock = Stopwatch.StartNew();
     readonly DispatcherTimer timer = new(DispatcherPriority.Render);
     readonly Dictionary<string, BitmapSource> pictures = [];
@@ -29,12 +29,14 @@ public sealed class Den
         if (names.Count == 0) names.Add(pictures.Keys.LastOrDefault() ?? Critter.All[0].Name);
         foreach (var name in names) Add(name);
         clicked = windows[0].Pet;
-        clicked.Say($"hi {Environment.UserName.ToLowerInvariant()} :3");
+        foreach (var window in windows) window.Pet.DropIn(window.Pet == clicked ? $"hi {Environment.UserName.ToLowerInvariant()} :3" : "hiii");
 
         chat = new ChatWindow(clicked, settings);
         menu = new MenuWindow(settings) { Picked = Pick };
         menu.AskFo += () => OpenChat(clicked);
         menu.Fed += () => clicked.Feed();
+        menu.Surprised += Surprise;
+        menu.Partied += () => { if (!Beef.Party(windows.Select(w => w.Pet))) clicked.Say("in a sec!"); };
         menu.Hushed += on => { quiet = on; foreach (var window in windows) window.Pet.Quiet = on; };
         menu.Added += name => { FindPictures(); Pick(name, true); };
 
@@ -74,7 +76,7 @@ public sealed class Den
                 return false;
             }
             Add(name);
-            windows[^1].Pet.Say($"{name.ToLowerInvariant()} reporting in :3");
+            windows[^1].Pet.DropIn($"{name.ToLowerInvariant()} reporting in :3");
         }
         else
         {
@@ -90,6 +92,12 @@ public sealed class Den
         settings.Critters = windows.Select(w => w.Pet.Name).ToList();
         settings.Save();
         return on;
+    }
+
+    void Surprise()
+    {
+        var home = Critter.All.Select(c => c.Name).Concat(pictures.Keys).Where(name => windows.All(w => w.Pet.Name != name)).ToList();
+        if (home.Count > 0) Pick(home[Random.Shared.Next(home.Count)], true);
     }
 
     public void Tick()
@@ -165,7 +173,8 @@ public sealed class Den
             var names = windows.Select(w => w.Pet.Name).ToList();
             if (names.Count > 1)
             {
-                var about = string.Join("\n", names.SelectMany((a, i) => names.Skip(i + 1).Select(b => $"{a} and {b}: {bonds.Of(a, b).ToString().ToLowerInvariant()}")));
+                // A full house has 66 pairs, so Fo hears about a few of them each time.
+                var about = string.Join("\n", names.SelectMany((a, i) => names.Skip(i + 1).Select(b => (a, b))).OrderBy(_ => Random.Shared.Next()).Take(12).Select(pair => { var (a, b) = pair; return $"{a} and {b}: {bonds.Of(a, b).ToString().ToLowerInvariant()}"; }));
                 if (beef.LastFights != "") about += "\nLast fights: " + beef.LastFights;
                 var topics = await Peek.Banter(Native.ScreenJpeg(), about, names);
                 if (settings.Peek) beef.Hear(topics, clock.Elapsed.TotalSeconds);

@@ -2,7 +2,7 @@
 
 Tiny pixel pets that live on your Windows desktop, powered by [Fo](https://wajo.ai). One .exe, nothing else to install.
 
-![All 30 critters](docs/critters.gif)
+![All 42 critters](docs/critters.gif)
 
 You can throw them.
 
@@ -27,10 +27,10 @@ The exe isn't signed, so Windows may warn you the first time you open it.
 ## What they do
 
 - **Click** for a hop, **rub** with the mouse for hearts, **drag** to carry, **swing and let go** to throw. They land on their side, wobble, and hop back up while a friend freaks out (or an enemy laughs).
-- Their eyes follow your cursor, and now and then they dance, yawn, sneeze or twirl.
+- Their eyes follow your cursor, and now and then they dance, yawn, sneeze, twirl, blow bubbles, get hiccups or the zoomies, or meet a butterfly.
 - Each one has its own trick: bunnies hop, bees fly, the penguin belly-slides, the donut rolls.
 - Sometimes they pull out a food bowl. Click to feed them, or don't. There's no penalty.
-- Bring out up to 6 at once. They chat, and every pair is somewhere between enemies and besties. Right-click one to see how it feels about the others on screen.
+- Bring out up to 12 at once, or let the menu surprise you. They cuddle with friends and throw dance parties. They chat, and every pair is somewhere between enemies and besties. Right-click one to see how it feels about the others on screen.
 - If one stares at another too weirdly, they may fight. Most make up, but enemies hold a grudge. Pick one up to break it up, or turn on **Play nice** in the menu.
 - After a minute away they roam your screen. Come back and they panic and jump at your cursor.
 - **Right-click** to choose critters, give a snack, turn off their noises, mute them completely, or change the settings. Opening the exe again also brings up the menu.

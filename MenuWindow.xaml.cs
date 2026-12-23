@@ -10,7 +10,7 @@ public partial class MenuWindow : Window
     readonly HashSet<string> taken = new(StringComparer.OrdinalIgnoreCase);
     bool filling;
 
-    public event Action? AskFo, Fed;
+    public event Action? AskFo, Fed, Surprised, Partied;
     public event Action<string>? Added;
     // Answers whether that critter ended up on screen.
     public Func<string, bool, bool>? Picked;
@@ -24,6 +24,8 @@ public partial class MenuWindow : Window
         PreviewKeyDown += (_, e) => { if (e.Key == Key.Escape) Hide(); };
         Ask.Click += (_, _) => { Hide(); AskFo?.Invoke(); };
         Snack.Click += (_, _) => { Hide(); Fed?.Invoke(); };
+        Surprise.Click += (_, _) => { Hide(); Surprised?.Invoke(); };
+        Dance.Click += (_, _) => { Hide(); Partied?.Invoke(); };
         Add.Click += (_, _) => { Hide(); AddCritter(); };
         Bye.Click += (_, _) => Application.Current.Shutdown();
         Toggle(Quiet, on => Hushed?.Invoke(on));

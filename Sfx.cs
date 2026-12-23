@@ -2,7 +2,7 @@ using System.Media;
 
 namespace DesktopCritters;
 
-public enum Sound { Talk, Squeak, Whoosh, Plop, Boing, Purr, Munch, Gasp, Bonk, Pop, Twinkle, Flutter, Puff }
+public enum Sound { Talk, Squeak, Whoosh, Plop, Boing, Purr, Munch, Gasp, Bonk, Pop, Twinkle, Flutter, Puff, Bubble, Hic, Song }
 
 // Every noise is made from scratch here, so there are no audio files to ship.
 public static class Sfx
@@ -21,7 +21,7 @@ public static class Sfx
     {
         // Each critter gets its own voice, the same one every time.
         var voice = 420 + name.Sum(c => c * 7) % 420;
-        var samples = new double[(int)(Rate * 0.95)];
+        var samples = new double[(int)(Rate * (sound == Sound.Song ? 6.4 : 0.95))];
         var used = 0;
 
         void Note(double at, double seconds, double from, double to, double gain = 0.12, double hiss = 0)
@@ -56,6 +56,18 @@ public static class Sfx
             case Sound.Pop: Note(0, 0.06, 300, 1100); break;
             case Sound.Twinkle: for (var i = 0; i < 4; i++) Note(i * 0.09, 0.2, 784 * Math.Pow(2, i * 4 / 12.0), 784 * Math.Pow(2, i * 4 / 12.0), 0.07); break;
             case Sound.Flutter: for (var i = 0; i < 9; i++) Note(i * 0.06, 0.055, 240 + i * 25, 330 + i * 25, 0.1, 0.3); break;
+            case Sound.Bubble: for (var i = 0; i < 4; i++) Note(i * 0.16, 0.07, 380 + i * 90, 800 + i * 120, 0.09); break;
+            case Sound.Hic: Note(0, 0.07, voice * 1.2, voice * 2.4); break;
+            case Sound.Song:
+                // A little party tune in steps of a pentatonic scale, with a beat under it.
+                int[] tune = [0, 4, 7, 4, 9, 7, 4, 2, 0, 4, 7, 12, 9, 7, 4, 0];
+                for (var i = 0; i < 32; i++)
+                {
+                    var pitch = 523 * Math.Pow(2, tune[i % 16] / 12.0);
+                    Note(i * 0.2, 0.18, pitch, pitch, 0.08);
+                    if (i % 2 == 0) Note(i * 0.2, 0.09, 150, 60, 0.13);
+                }
+                break;
             case Sound.Puff: Note(0, 0.3, 200, 90, 0.18, 0.9); break;
         }
 

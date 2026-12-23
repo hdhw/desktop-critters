@@ -7,8 +7,12 @@
       <TextBlock Text="Tap to bring critters out or send them home" Foreground="{DynamicResource Dim}" FontSize="12" HorizontalAlignment="Center" Margin="0,8,0,0"/>
       <TextBlock x:Name="Status" Foreground="{DynamicResource Ink}" TextWrapping="Wrap" TextAlignment="Center" Margin="12,6,12,0"/>
       <ScrollViewer x:Name="Shelf" MaxHeight="510" VerticalScrollBarVisibility="Auto" Margin="0,6"><UniformGrid x:Name="Critters" Columns="6"/></ScrollViewer>
-      <Button x:Name="Snack" Style="{StaticResource Item}" Content="Give a snack"/>
-      <Button x:Name="Add" Style="{StaticResource Item}" Content="+ Add your own critter"/>
+      <UniformGrid Columns="2">
+        <Button x:Name="Surprise" Style="{StaticResource Item}" Content="Surprise critter"/>
+        <Button x:Name="Dance" Style="{StaticResource Item}" Content="Dance party"/>
+        <Button x:Name="Snack" Style="{StaticResource Item}" Content="Give a snack"/>
+        <Button x:Name="Add" Style="{StaticResource Item}" Content="+ Add your own critter"/>
+      </UniformGrid>
       <CheckBox x:Name="Quiet" Style="{StaticResource Item}"/>
       <CheckBox x:Name="Sounds" Style="{StaticResource Item}"/>
       <CheckBox x:Name="Nice" Style="{StaticResource Item}"/>

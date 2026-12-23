@@ -1,16 +1,17 @@
 namespace DesktopCritters;
 
-public enum Role { None, Meet, Chat, Stare, Mad, Brawl }
+public enum Role { None, Meet, Chat, Cuddle, Stare, Mad, Brawl }
 
 // Runs at most one meeting at a time: a chat, or a weird look that may end in a dust cloud. Bonds.cs remembers how it went.
 public sealed class Beef(Bonds bonds)
 {
-    enum Stage { None, Meeting, Chatting, Staring, Peace, Brawling, Flying, Sorry }
+    enum Stage { None, Meeting, Chatting, Cuddling, Staring, Peace, Brawling, Flying, Sorry }
 
     static readonly string[] Huh = ["what r u looking at??", "problem???", "why u staring", "excuse me??", "u wanna go??"];
     static readonly string[] Peaceful = ["oh. ur cute", "nvm, nice face", "just admiring u", "u had a crumb"];
     static readonly string[] Hits = ["BONK!", "POW!", "bap bap bap", "SMACK!", "boof!"];
     static readonly string[] Grudge = ["this isn't over", "hmph!!", "i'll remember this"];
+    static readonly string[] Warm = ["so warm...", "*snuggle*", "5 more minutes", "ur so soft"];
     static readonly string[] Won = ["HAH!", "undefeated", "too easy", "who's tiny now"];
     static readonly string[] Lost = ["ow ow ow", "i let u win", "rematch. later.", "my pixels..."];
 
@@ -21,7 +22,7 @@ public sealed class Beef(Bonds bonds)
     double since, nextAt = 45, nextHit, middle;
     bool willFight;
     Chat? chat;
-    int said;
+    int said, crowd = 2;
     double lineEnds;
     List<Topic> topics = [];
     readonly List<string> fights = [];
@@ -46,6 +47,15 @@ public sealed class Beef(Bonds bonds)
         Tier.Friends => "we're friends now!!",
         _ => "BESTIES FOREVER <3",
     };
+
+    // Everyone free dances to one song. Answers whether there was anyone to dance.
+    public static bool Party(IEnumerable<Pet> pets)
+    {
+        var dancers = pets.Where(p => p.Free).ToList();
+        foreach (var pet in dancers) pet.Party();
+        dancers.FirstOrDefault()?.Say("PARTY!!!", 3, Sound.Song);
+        return dancers.Count > 0;
+    }
 
     // The worse two critters get along, the likelier a meeting starts with a stare instead of a chat.
     static double StareChance(Tier tier) => tier switch { Tier.Enemies => 0.6, Tier.Rivals => 0.4, Tier.Frenemies => 0.2, Tier.Friends => 0.07, _ => 0.02 };
@@ -72,7 +82,7 @@ public sealed class Beef(Bonds bonds)
     {
         first?.Disengage();
         second?.Disengage();
-        (first, second, nextAt) = (null, null, now + 45 + random.NextDouble() * 90);
+        (first, second, nextAt) = (null, null, now + (45 + random.NextDouble() * 90) / (1 + 0.15 * (crowd - 2)));
         Enter(Stage.None, now);
     }
 
@@ -84,6 +94,12 @@ public sealed class Beef(Bonds bonds)
             nextAt = now + 5;
             var free = pets.Where(p => p.Free).OrderBy(_ => random.Next()).ToList();
             if (free.Count < 2) return;
+            crowd = Math.Max(2, pets.Count);
+            if (free.Count > 2 && random.Next(9) == 0)
+            {
+                Party(free);
+                return;
+            }
             // Only critters standing on the same floor of the same screen can meet.
             static bool Near(Pet p, Pet q) => p != q && p.Area == q.Area && Math.Abs(p.Y - q.Y) < 2;
             var starer = free[0];
@@ -145,6 +161,20 @@ public sealed class Beef(Bonds bonds)
                 var news = bonds.Change(a.Name, b.Name, chat.Feeling);
                 if (chat.Feeling > 0 && bonds.Of(a.Name, b.Name) >= Tier.Friends) { a.Love(); b.Love(); }
                 if (news is { } status) a.Say(News(status), 3);
+                else if (chat.Feeling > 0 && bonds.Of(a.Name, b.Name) >= Tier.Friends && random.Next(2) == 0)
+                {
+                    a.Engage(Role.Cuddle, b.X);
+                    b.Engage(Role.Cuddle, a.X);
+                    a.GoTo(b.X + (a.X < b.X ? -16 : 16) * Pet.Px);
+                    b.Say(Any(Warm), 4);
+                    Enter(Stage.Cuddling, now);
+                    break;
+                }
+                Stop(now);
+                break;
+            case Stage.Cuddling:
+                if (time < 7) break;
+                bonds.Change(a.Name, b.Name, 3);
                 Stop(now);
                 break;
             case Stage.Staring:

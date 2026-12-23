@@ -10,7 +10,8 @@ public sealed class PetView : FrameworkElement
     static readonly Pen Outline = Frozen(new Pen(Pink, 2.5));
     static readonly Typeface Font = new(new FontFamily("Segoe UI"), FontStyles.Normal, FontWeights.Bold, FontStretches.Normal);
     static readonly string[] Heart = ["K.K", "KKK", ".K."], Note = [".KK", ".K.", "KK."], Star = [".K.", "KKK", ".K."], Droplet = [".K.", "KKK", "KKK"], Flame = [".K.", "KK.", "KKK"];
-    static readonly Brush Rain = Paint("#6fc3ff"), Fire = Paint("#ff8a3d"), InkBlot = Paint("#4b4a7d"), Dish = Paint("#ff8fbd"), Rim = Paint("#c9568a"), Dust = Paint("#f6effa"), DustEdge = Paint("#b9a8d0");
+    static readonly Brush Rain = Paint("#6fc3ff"), Fire = Paint("#ff8a3d"), InkBlot = Paint("#4b4a7d"), Dish = Paint("#ff8fbd"), Rim = Paint("#c9568a"), Dust = Paint("#f6effa"), DustEdge = Paint("#b9a8d0"), Film = Paint("#50c9efff");
+    static readonly Pen Rainbow = Frozen(new Pen(Paint("#9fb8ff"), 1.5));
 
     // Critters stay crisp without smoothing, while the speech bubble and shadow need it.
     readonly DrawingVisual shadow = new(), sprite = new(), bubble = new();
@@ -130,6 +131,13 @@ public sealed class PetView : FrameworkElement
                     block(x, y - 0.4, 2, 2.6, White);
                     block(x + 0.6 + side, y + 0.5 + pose.LookY, 0.8, 0.8, Dark);
                     break;
+                case Mood.Adore:
+                    // Big shiny puppy eyes.
+                    block(x - 0.3 + side * 0.3, y - 0.9 + pose.LookY * 0.3, 2.6, 3.4, Dark);
+                    block(x + 0.8 + side * 0.6, y - 0.6 + pose.LookY * 0.5, 1.2, 1.2, White);
+                    block(x + side * 0.6, y + 1.2 + pose.LookY * 0.5, 0.8, 0.8, White);
+                    block(x + 1.3 + side * 0.4, y + 1.5 + pose.LookY * 0.4, 0.5, 0.5, Pink);
+                    break;
                 case Mood.Stare:
                     block(x - 0.2, y + 0.3, 2.4, 0.5, Dark);
                     block(x + side * 0.3, y + 0.5, 2, 1.5, Dark);
@@ -177,6 +185,25 @@ public sealed class PetView : FrameworkElement
             if (pose.Fx == Fx.Notes) Shape(Note, x + Math.Sin(rise * 8) * 6, 150 - rise * 55, i == 1 ? Pink : Lilac, 4);
             if (pose.Fx == Fx.Sparkles) Shape(Star, x + Math.Sin(rise * 6 + i) * 8, 146 - rise * 50 - i * 8, i == 1 ? Pink : Gold, 4 - i % 2);
             if (pose.Fx == Fx.Drops) Shape(Droplet, x + (i - 1) * rise * 10, 96 + rise * 70, Rain, 3);
+            if (pose.Fx == Fx.Bubbles)
+            {
+                // Bubbles swell as they drift up and away from the mouth.
+                var spot = new Point(W / 2 + (pose.Flip ? 1 : -1) * (30 + rise * 40) + Math.Sin(rise * 8 + i) * 6, 140 - rise * 60);
+                dc.DrawEllipse(Film, Rainbow, spot, 4 + rise * 7, 4 + rise * 7);
+                dc.DrawRectangle(White, null, new Rect(spot.X - 3 - rise * 2, spot.Y - 3 - rise * 2, 3, 3));
+            }
+            if (pose.Fx == Fx.Butterfly && i == 0)
+            {
+                // It circles for a while, then lands on the critter's head.
+                var near = Math.Clamp((pose.Phase - 0.35) / 0.25, 0, 1);
+                double angle = pose.Phase * 12, bx = W / 2 + Math.Cos(angle) * 62 * (1 - near), by = 104 + Math.Sin(angle * 1.7) * 14 * (1 - near);
+                var wing = 3 + 7 * Math.Abs(Math.Sin(pose.Phase * (near < 1 ? 70 : 18)));
+                dc.DrawRectangle(Pink, null, new Rect(bx - 1.5 - wing, by - 7, wing, 8));
+                dc.DrawRectangle(Pink, null, new Rect(bx + 1.5, by - 7, wing, 8));
+                dc.DrawRectangle(Lilac, null, new Rect(bx - 1.5 - wing * 0.7, by + 1, wing * 0.7, 5));
+                dc.DrawRectangle(Lilac, null, new Rect(bx + 1.5, by + 1, wing * 0.7, 5));
+                dc.DrawRectangle(Dark, null, new Rect(bx - 1.5, by - 6, 3, 12));
+            }
             if (pose.Fx is Fx.Flames or Fx.Ink)
             {
                 // Breathed out to the side the critter faces.

@@ -115,6 +115,14 @@ public static class SelfCheck
         Must(!pet.Eating && !pet.Asking, "it finishes eating");
         pet.AskForFood(); Pass(26);
         Must(!pet.Asking && !pet.Eating, "ignoring it is fine");
+        pet.DropIn("hi"); Pass(0.1);
+        Must(pet.Falling && pet.Y < 200, "it drops in from the top");
+        for (var end = now + 12; pet.Falling && now < end;) Pass(0.016);
+        Must(!pet.GettingUp && pet.Saying == "hi", "it lands on its feet and says hi");
+        pet.Party(); Pass(1);
+        Must(pet.Partying && !pet.Free, "it parties");
+        Pass(6);
+        Must(!pet.Partying, "parties end");
         foreach (var name in Critter.All.Select(c => c.Name).Append("My picture"))
         {
             pet.Name = name;
@@ -166,7 +174,7 @@ public static class SelfCheck
         {
             var wave = Sfx.Wave(sound, "Bun", "hello there");
             var loudest = Enumerable.Range(22, wave.Length / 2 - 22).Max(i => Math.Abs((int)BitConverter.ToInt16(wave, i * 2)));
-            Must(wave.Length > 1000 && wave.Length < 44100 && loudest is > 1000 and < 12000, sound + " can be heard but isn't loud");
+            Must(wave.Length > 1000 && (wave.Length < 44100 || sound == Sound.Song) && loudest is > 1000 and < 12000, sound + " can be heard but isn't loud");
         }
         brawled = close = false;
         foreach (var (tier, chats) in Chat.All)

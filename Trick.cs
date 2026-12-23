@@ -43,6 +43,18 @@ public sealed record Trick(Act Act, string Line, string Food, Color Snack, Fx Fx
         ["Shelly"] = Make(Act.Hide, "nobody home", "strawberries", "#f0577c"),
         ["Sprinkle"] = Make(Act.Roll, "wheeeel", "icing", "#8fd6ff"),
         ["Cinder"] = Make(Act.Puff, "rawr!!", "hot peppers", "#e8452e", Fx.Flames),
+        ["Bao"] = Make(Act.Roll, "bamboo roll!", "bamboo", "#8fc766"),
+        ["Axie"] = Make(Act.Wobble, "blub blub", "shrimpies", "#ff9a8a", Fx.Bubbles),
+        ["Moo"] = Make(Act.Wobble, "moooo", "clover", "#7fdc8a", Fx.Notes),
+        ["Hamlet"] = Make(Act.Roll, "mud time!!", "truffles", "#7a5a4a"),
+        ["Koko"] = Make(Act.Hide, "five more minutes", "leaves", "#8fc766"),
+        ["Hoot"] = Make(Act.Fly, "hoo's there", "popcorn", "#fff1c9"),
+        ["Flan"] = Make(Act.Wobble, "jiggle jiggle", "caramel", "#c9752f", Fx.Sparkles),
+        ["Chai"] = Make(Act.Puff, "*sips self*", "biscuits", "#d99a52"),
+        ["Baa"] = Make(Act.Hop, "boing baa", "daisies", "#ffe45c"),
+        ["Jello"] = Make(Act.Fly, "floaty...", "plankton", "#8fdc9a", Fx.Bubbles),
+        ["Frosty"] = Make(Act.Slide, "brrr-illiant", "snow cones", "#8fd6ff"),
+        ["Melon"] = Make(Act.Roll, "juicy roll", "sugar water", "#c9efff"),
     };
 
     public static bool Has(string name) => Known.ContainsKey(name);
