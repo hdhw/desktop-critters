@@ -22,6 +22,15 @@ public sealed class Beef(Bonds bonds)
     bool willFight;
     Chat? chat;
     int said;
+    double lineEnds;
+    List<Topic> topics = [];
+    readonly List<string> fights = [];
+
+    // Told to Fo, so critters can bring it up later.
+    public string LastFights => string.Join("; ", fights);
+
+    public void Hear(List<Topic> fresh, double now) => (topics, nextAt) = (fresh, Math.Min(nextAt, now));
+
 
     public bool Active => stage != Stage.None;
     public bool Brawling => stage == Stage.Brawling;
@@ -49,7 +58,7 @@ public sealed class Beef(Bonds bonds)
 
     public void Start(Pet starer, Pet other, double now, bool fight, Chat? talk = null)
     {
-        (first, second, willFight, chat, said) = (starer, other, fight, talk, 0);
+        (first, second, willFight, chat, said, lineEnds) = (starer, other, fight, talk, 0, 0);
         var area = other.Area;
         var side = starer.X < other.X ? -Gap : Gap;
         if (other.X + side < area.Left || other.X + side > area.Right - Pet.W) side = -side;
@@ -75,13 +84,24 @@ public sealed class Beef(Bonds bonds)
             nextAt = now + 5;
             var free = pets.Where(p => p.Free).OrderBy(_ => random.Next()).ToList();
             if (free.Count < 2) return;
-            var starer = free[0];
             // Only critters standing on the same floor of the same screen can meet.
-            if (free.Skip(1).FirstOrDefault(p => p.Area == starer.Area && Math.Abs(p.Y - starer.Y) < 2) is { } other)
+            static bool Near(Pet p, Pet q) => p != q && p.Area == q.Area && Math.Abs(p.Y - q.Y) < 2;
+            var starer = free[0];
+            var other = free.Find(p => Near(p, starer));
+            if (allowed && other != null && random.NextDouble() < StareChance(bonds.Of(starer.Name, other.Name)))
             {
-                if (allowed && random.NextDouble() < StareChance(bonds.Of(starer.Name, other.Name))) Start(starer, other, now, random.Next(4) != 0);
-                else if (!starer.Quiet) StartChat(starer, other, now);
+                Start(starer, other, now, random.Next(4) != 0);
+                return;
             }
+            if (starer.Quiet) return;
+            foreach (var topic in topics)
+            {
+                if (free.Find(p => p.Name == topic.A) is not { } asker || free.Find(p => p.Name == topic.B) is not { } friend || !Near(asker, friend)) continue;
+                topics.Remove(topic);
+                Start(asker, friend, now, false, topic.Chat);
+                return;
+            }
+            if (other != null) StartChat(starer, other, now);
             return;
         }
         Pet a = first!, b = second!;
@@ -113,11 +133,13 @@ public sealed class Beef(Bonds bonds)
                 else if (time > 60) Stop(now);
                 break;
             case Stage.Chatting:
-                if (time < said * 2.4) break;
+                if (now < lineEnds) break;
                 if (said < chat!.Lines.Length)
                 {
                     var line = chat.Lines[said].Replace("{a}", a.Name.ToLowerInvariant()).Replace("{b}", b.Name.ToLowerInvariant()).Replace("{food}", Trick.Of(a.Name).Food);
-                    (said++ % 2 == 0 ? a : b).Say(line, 2.2);
+                    var reading = Math.Max(2.2, line.Length * 0.07);
+                    (said++ % 2 == 0 ? a : b).Say(line, reading);
+                    lineEnds = now + reading + 0.2;
                     break;
                 }
                 var news = bonds.Change(a.Name, b.Name, chat.Feeling);
@@ -158,24 +180,26 @@ public sealed class Beef(Bonds bonds)
                 b.PutAt(middle - left * close + Math.Sin(now * 37 + 2) * 7);
                 if (now > nextHit)
                 {
-                    (random.Next(2) == 0 ? a : b).Say(Any(Hits), 0.6);
+                    (random.Next(2) == 0 ? a : b).Say(Any(Hits), 0.6, Sound.Bonk);
                     nextHit = now + 0.6;
                 }
                 if (time < 3.4) break;
                 var aWins = random.Next(2) == 0;
                 bonds.Change(a.Name, b.Name, -12);
+                fights.Add($"{(aWins ? a : b).Name} beat {(aWins ? b : a).Name}");
+                if (fights.Count > 4) fights.RemoveAt(0);
                 a.Launch(left * (aWins ? 60 : 130) * Pet.Px, Any(aWins ? Won : Lost));
                 b.Launch(-left * (aWins ? 130 : 60) * Pet.Px, Any(aWins ? Lost : Won));
                 Enter(Stage.Flying, now);
                 break;
             case Stage.Flying:
-                if (a.Falling || b.Falling) since = now;
-                else if (time > 2.8 && bonds.Of(a.Name, b.Name) == Tier.Enemies)
+                if (a.Falling || b.Falling || a.GettingUp || b.GettingUp) since = now;
+                else if (time > 0.4 && bonds.Of(a.Name, b.Name) == Tier.Enemies)
                 {
                     b.Say(Any(Grudge));
                     Stop(now);
                 }
-                else if (time > 2.8)
+                else if (time > 0.4)
                 {
                     a.Engage(Role.Meet, b.X);
                     b.Engage(Role.Meet, a.X);

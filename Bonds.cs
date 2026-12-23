@@ -42,6 +42,9 @@ public sealed class Bonds(Dictionary<string, int> scores, Action save)
     }
 }
 
+// A conversation Fo wrote for one particular pair.
+public sealed record Topic(string A, string B, Chat Chat);
+
 // A short conversation. Lines alternate between the two critters; {a} and {b} are their names, {food} is the first one's favorite.
 public sealed record Chat(int Feeling, params string[] Lines)
 {

@@ -38,9 +38,10 @@ public sealed class PetView : FrameworkElement
             if (pose.Shadow) dc.DrawEllipse(Shade, null, new Point(W / 2, H - 3), Math.Max(12, 40 * pose.Wide - pose.Lift * 0.6), 3);
         using (var dc = sprite.RenderOpen())
         {
-            dc.PushTransform(new MatrixTransform(Placement(pose)));
+            var look = picture == null ? Critter.All.First(c => c.Name == pose.Name) : null;
+            dc.PushTransform(new MatrixTransform(Placement(pose, look?.Outline ?? Corners(Fit(picture!)))));
             if (picture != null) DrawPicture(dc, pose, picture);
-            else DrawCritter(dc, pose, Critter.All.First(c => c.Name == pose.Name));
+            else DrawCritter(dc, pose, look!);
             dc.Pop();
             DrawFx(dc, pose);
             if (pose.Bowl > 0) DrawBowl(dc, pose);
@@ -53,23 +54,31 @@ public sealed class PetView : FrameworkElement
     }
 
     // Critters are drawn on a 20x15 grid, then squashed, spun around their middle, and set down on the floor.
-    static Matrix Placement(Pose pose)
+    static Matrix Placement(Pose pose, Point[] outline)
     {
-        var turn = pose.Angle * Math.PI / 180;
-        var extra = 50 * Math.Abs(Math.Sin(turn)) + 37.5 * Math.Abs(Math.Cos(turn)) - 37.5;
         var place = new Matrix(Px, 0, 0, Px, -10 * Px, -15 * Px);
         place.Scale(pose.Flip ? -pose.Wide : pose.Wide, pose.Tall);
         place.RotateAt(pose.Angle, 0, -7.5 * Px);
-        place.Translate(W / 2, H - 2 - pose.Lift - extra);
+        // When tilted, whichever part hangs lowest touches the floor.
+        var lowest = pose.Angle == 0 ? 0 : outline.Max(p => place.Transform(p).Y);
+        place.Translate(W / 2, H - 2 - pose.Lift - lowest);
         return place;
+    }
+
+    static Point[] Corners(Rect box) => [box.TopLeft, box.TopRight, box.BottomLeft, box.BottomRight];
+
+    static Rect Fit(BitmapSource picture)
+    {
+        var fit = Math.Min(20.0 / picture.PixelWidth, 15.0 / picture.PixelHeight);
+        double wide = picture.PixelWidth * fit, tall = picture.PixelHeight * fit;
+        return new Rect(10 - wide / 2, 15 - tall, wide, tall);
     }
 
     static void DrawPicture(DrawingContext dc, Pose pose, BitmapSource picture)
     {
-        var fit = Math.Min(20.0 / picture.PixelWidth, 15.0 / picture.PixelHeight);
-        double wide = picture.PixelWidth * fit, tall = picture.PixelHeight * fit;
+        var box = Fit(picture);
         var wiggle = pose.Lean * 0.5 + (pose.Stride >= 0 ? Sway(pose.Stride) : pose.Mood == Mood.Scared ? Sway(pose.Flail) * 0.5 : 0);
-        dc.DrawImage(picture, new Rect(10 - wide / 2 + wiggle, 15 - tall, wide, tall));
+        dc.DrawImage(picture, Rect.Offset(box, wiggle, 0));
     }
 
     static int Sway(int step) => (step % 4) switch { 1 => 1, 3 => -1, _ => 0 };

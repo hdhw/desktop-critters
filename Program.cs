@@ -16,6 +16,13 @@ public static class Program
             return 0;
         }
 
+        if (args is ["--banter", var view])
+        {
+            foreach (var topic in Task.Run(() => Peek.Banter(File.ReadAllBytes(view), "Bit and Bun: friends\nBit and Rusty: enemies\nBun and Rusty: besties\nLast fights: Rusty beat Bit", ["Bit", "Bun", "Rusty"])).GetAwaiter().GetResult())
+                Console.Out.WriteLine($"{topic.A} + {topic.B} ({topic.Chat.Feeling}): {string.Join(" / ", topic.Chat.Lines)}");
+            return 0;
+        }
+
         // Opening the exe again brings up the running critter's menu instead of a second critter.
         using var again = new EventWaitHandle(false, EventResetMode.AutoReset, "DesktopCritters.OpenMenu", out var first);
         if (!first)

@@ -8,7 +8,7 @@ You can throw them.
 
 ![A critter being thrown](docs/throw.gif)
 
-They talk to each other, and remember who their friends are.
+They make noises, talk to each other, and remember who their friends are.
 
 ![Two besties chatting](docs/talk.gif)
 
@@ -26,14 +26,14 @@ The exe isn't signed, so Windows may warn you the first time you open it.
 
 ## What they do
 
-- **Click** for a hop, **rub** with the mouse for hearts, **drag** to carry, **swing and let go** to throw.
+- **Click** for a hop, **rub** with the mouse for hearts, **drag** to carry, **swing and let go** to throw. They land on their side, wobble, and hop back up while a friend freaks out (or an enemy laughs).
 - Their eyes follow your cursor, and now and then they dance, yawn, sneeze or twirl.
 - Each one has its own trick: bunnies hop, bees fly, the penguin belly-slides, the donut rolls.
 - Sometimes they pull out a food bowl. Click to feed them, or don't. There's no penalty.
 - Bring out up to 6 at once. They chat, and every pair is somewhere between enemies and besties. Right-click one to see how it feels about the others on screen.
 - If one stares at another too weirdly, they may fight. Most make up, but enemies hold a grudge. Pick one up to break it up, or turn on **Play nice** in the menu.
 - After a minute away they roam your screen. Come back and they panic and jump at your cursor.
-- **Right-click** to choose critters, give a snack, mute them, or change the settings. Opening the exe again also brings up the menu.
+- **Right-click** to choose critters, give a snack, turn off their noises, mute them completely, or change the settings. Opening the exe again also brings up the menu.
 
 ## Chat with Fo
 
@@ -45,7 +45,7 @@ The exe isn't signed, so Windows may warn you the first time you open it.
 
 ## Screen peeking
 
-Every 10 to 20 minutes the pet says "\*peeks\*", takes a screenshot of the monitor you're using, and lets Fo see it through a random Cloudflare link that lasts 90 seconds at most. Fo sees everything on that monitor. This needs a Fo key and [cloudflared](https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/downloads/), and you can turn it off in the right-click menu.
+A minute or two after it starts, and then every 10 to 20 minutes, a critter says "\*peeks\*", takes a screenshot of the monitor you're using, and lets Fo see it through a random Cloudflare link that lasts 90 seconds at most. With one critter out, Fo writes a tease. With more, Fo writes a few chats about what you're doing and other things, and gets the critters' names, relationships and recent fights too. Fo sees everything on that monitor. This needs a Fo key and [cloudflared](https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/downloads/), and you can turn it off in the right-click menu. With it off, nothing is sent and the critters use their built-in chats. Without cloudflared, a group still gets chats from Fo, just not about your screen.
 
 ## Add your own
 

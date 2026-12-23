@@ -9,6 +9,7 @@ public sealed class Settings
     public string? Critter { get; set; }
     public List<string> Critters { get; set; } = [];
     public Dictionary<string, int> Bonds { get; set; } = [];
+    public bool Sounds { get; set; } = true;
     public bool PlayNice { get; set; }
     public bool Peek { get; set; } = true;
     public bool Dark { get; set; }

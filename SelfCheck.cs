@@ -73,6 +73,20 @@ public static class SelfCheck
         while (pet.Falling && now < 30) { Pass(0.016); (low, high) = (Math.Min(low, pet.X), Math.Max(high, pet.X)); }
         Must(high > 1430 && pet.X < high - 50, "a throw bounces off the wall");
         Settle();
+        Must(pet.GettingUp, "a thrown critter stays down first");
+        var flat = 0.0; var last = 90.0; var jump = 0.0; var rest = pet.X;
+        while (pet.GettingUp && now < 60)
+        {
+            var angle = pet.Step(now += 0.016, idle, cursor).Angle;
+            if (last != 90) jump = Math.Max(jump, Math.Abs(angle - last));
+            (flat, last) = (Math.Max(flat, Math.Abs(angle)), angle);
+        }
+        Must(flat > 80 && jump < 45 && Math.Abs(last) < 5 && pet.X == rest, "it gets up smoothly, right where it fell");
+        for (var i = 1; i <= 8; i++) { if (i == 1) pet.Press(new(0, 0)); pet.Drag(new(i * -60, i * -30)); Pass(0.016); }
+        pet.Release(); Settle(); Pass(0.5);
+        pet.Press(new(0, 0)); Pass(0.1);
+        Must(!pet.GettingUp, "grabbing it works while it's down");
+        pet.Release(); Pass(3);
 
         pet.Press(new(0, 0)); pet.Drag(new(0, -400)); Pass(0.3); pet.Release(); Pass(0.1);
         Must(pet.Falling, "a drop falls");
@@ -136,6 +150,25 @@ public static class SelfCheck
         }
         void Finish(string what) { for (var end = now + 60; beef.Active && now < end;) Pass(0.1); Must(!beef.Active && pets.All(p => p.Role == Role.None && p.Y == floor && p.X >= -60 && p.X <= 1440), what); }
 
+        var reply = "sure! [{\"a\":\"rusty\",\"b\":\"Bun\",\"feeling\":99,\"lines\":[\"so many tabs\",\"so many\"]},{\"a\":\"Rusty\",\"b\":\"Nobody\",\"feeling\":1,\"lines\":[\"a\",\"b\"]},{\"a\":\"Bun\",\"b\":\"Rusty\",\"lines\":[null]}]";
+        var topics = Peek.ReadBanter(reply, ["Rusty", "Bun"]);
+        Must(topics.Count == 1 && topics[0].A == "Rusty" && topics[0].Chat.Feeling == 6, "only good chats from Fo are kept");
+        Must(Peek.ReadBanter(reply + "] hope [that] helps", ["Rusty", "Bun"]).Count == 1, "a stray bracket is fine");
+        Must(Peek.ReadBanter("no ] idea [", ["Rusty"]).Count == 0 && Peek.ReadBanter("[oops]", ["Rusty"]).Count == 0, "a broken reply is ignored");
+        var heard = new List<string>();
+        foreach (var pet in pets) pet.Noise += (_, words) => heard.Add(words);
+        scores["Bun|Rusty"] = 100;
+        beef.Hear(topics, 0);
+        for (var end = now + 400; !heard.Contains("so many") && now < end;) Pass(0.1);
+        Must(heard.Contains("so many tabs") && heard.Contains("so many"), "critters say what Fo wrote");
+        Finish("a chat from Fo ends");
+        foreach (var sound in Enum.GetValues<Sound>())
+        {
+            var wave = Sfx.Wave(sound, "Bun", "hello there");
+            var loudest = Enumerable.Range(22, wave.Length / 2 - 22).Max(i => Math.Abs((int)BitConverter.ToInt16(wave, i * 2)));
+            Must(wave.Length > 1000 && wave.Length < 44100 && loudest is > 1000 and < 12000, sound + " can be heard but isn't loud");
+        }
+        brawled = close = false;
         foreach (var (tier, chats) in Chat.All)
             foreach (var line in chats.SelectMany(c => c.Lines)) Must(line.Length <= 24, $"\"{line}\" fits a bubble");
         scores["Bun|Rusty"] = 0;

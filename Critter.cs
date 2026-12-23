@@ -4,6 +4,13 @@ public sealed record Critter(string Name, string[] Sprite, Dictionary<char, Colo
 {
     // Each sprite is 20x15. O outline, P body, L light, K cheeks, EW/EE eyes, MM mouth, A blinks between colors A and B.
     public int EyeRow => Array.FindIndex(Sprite, row => row.Contains("EW"));
+    // The outer corners of every row, used to rest a tilted critter on the floor.
+    public Point[] Outline { get; } = Sprite.SelectMany((row, y) =>
+    {
+        int left = row.TakeWhile(c => c == '.').Count(), right = row.TrimEnd('.').Length;
+        return right == 0 ? [] : new Point[] { new(left, y), new(right, y), new(left, y + 1), new(right, y + 1) };
+    }).ToArray();
+
     public IEnumerable<int> Eyes => Enumerable.Range(0, 19).Where(x => Sprite[EyeRow][x..].StartsWith("EW"));
     public (int X, int Y)? Mouth { get; } = Array.FindIndex(Sprite, row => row.Contains('M')) is var y and >= 0 ? (Sprite[y].IndexOf('M'), y) : null;
     public bool Feet { get; } = Sprite[^1].Trim('.').Contains('.');

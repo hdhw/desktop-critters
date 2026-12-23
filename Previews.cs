@@ -77,7 +77,7 @@ public static class Previews
         var view = new PetView();
         var scene = new Canvas { Width = stage.Width, Height = stage.Height, Background = Paper, ClipToBounds = true };
         scene.Children.Add(view);
-        for (var f = 0; f < 60; f++)
+        for (var f = 0; f < 105; f++)
         {
             if (f == 8) pet.Press(new(0, 0));
             if (f == 11) pet.Release();

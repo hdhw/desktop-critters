@@ -54,6 +54,8 @@ public sealed class Den
         var spot = spots.FirstOrDefault(x => windows.All(w => Math.Abs(w.Pet.X - x) > 18 * Pet.Px), area.Left);
         pet.Start(spot, area.Bottom - Pet.H, clock.Elapsed.TotalSeconds);
         pet.WantsToPeek += () => PeekNow(pet);
+        pet.Flopped += () => Gasp(pet);
+        pet.Noise += (sound, words) => { if (settings.Sounds) Sfx.Play(sound, pet.Name, words); };
         var window = new PetWindow(pet, this);
         windows.Add(window);
         window.Show();
@@ -117,6 +119,21 @@ public sealed class Den
         }
     }
 
+    // One critter close enough to see the crash has something to say about it.
+    void Gasp(Pet thrown)
+    {
+        var witness = windows.Select(w => w.Pet).Where(p => p != thrown && p.Free).OrderBy(p => Math.Abs(p.X - thrown.X)).FirstOrDefault();
+        if (witness == null || beef.Active) return;
+        var tier = bonds.Of(witness.Name, thrown.Name);
+        string[] lines = tier switch
+        {
+            Tier.Enemies or Tier.Rivals => ["LMAO", "do it again!!", "10/10 landing", "haha loser"],
+            Tier.Frenemies => ["ouch.", "that looked bad", "did u see that??"],
+            _ => ["NOOO", "omg r u ok??", "be gentle with them!!", "MY FRIEND"],
+        };
+        witness.React(lines[Random.Shared.Next(lines.Length)], tier <= Tier.Rivals);
+    }
+
     ImageSource Picture(string name) => pictures.TryGetValue(name, out var picture) ? picture : PetView.Icon(Critter.All.First(c => c.Name == name));
 
     public void OpenMenu() => OpenMenu(clicked);
@@ -145,6 +162,15 @@ public sealed class Den
         try
         {
             pet.Say("*peeks*");
+            var names = windows.Select(w => w.Pet.Name).ToList();
+            if (names.Count > 1)
+            {
+                var about = string.Join("\n", names.SelectMany((a, i) => names.Skip(i + 1).Select(b => $"{a} and {b}: {bonds.Of(a, b).ToString().ToLowerInvariant()}")));
+                if (beef.LastFights != "") about += "\nLast fights: " + beef.LastFights;
+                var topics = await Peek.Banter(Native.ScreenJpeg(), about, names);
+                if (settings.Peek) beef.Hear(topics, clock.Elapsed.TotalSeconds);
+                return;
+            }
             var tease = await Peek.Tease(Native.ScreenJpeg());
             if (tease != "" && settings.Peek) pet.Say(tease);
         }

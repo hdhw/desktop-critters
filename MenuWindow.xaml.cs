@@ -27,6 +27,7 @@ public partial class MenuWindow : Window
         Add.Click += (_, _) => { Hide(); AddCritter(); };
         Bye.Click += (_, _) => Application.Current.Shutdown();
         Toggle(Quiet, on => Hushed?.Invoke(on));
+        Toggle(Sounds, on => { settings.Sounds = on; settings.Save(); });
         Toggle(Nice, on => { settings.PlayNice = on; settings.Save(); });
         Toggle(Peeking, on => { settings.Peek = on; settings.Save(); });
         Toggle(Boot, on => Startup.Enabled = on);
@@ -42,6 +43,7 @@ public partial class MenuWindow : Window
     void Label()
     {
         Quiet.Content = Quiet.IsChecked == true ? "Shh: no talking" : "Shh: off";
+        Sounds.Content = "Noises: " + (Sounds.IsChecked == true ? "on" : "off");
         Nice.Content = Nice.IsChecked == true ? "Play nice: no fights" : "Play nice: off";
         Peeking.Content = "Peeking at your screen: " + (Peeking.IsChecked == true ? "on" : "off");
         Boot.Content = "Start with Windows: " + (Boot.IsChecked == true ? "on" : "off");
@@ -50,8 +52,10 @@ public partial class MenuWindow : Window
     public void Fill(IEnumerable<(string Name, ImageSource Icon)> critters, ICollection<string> chosen, bool quiet, string status)
     {
         Status.Text = status;
+        // On short screens the critters scroll, so the buttons below stay reachable.
+        Shelf.MaxHeight = Math.Clamp(SystemParameters.WorkArea.Height - 520, 160, 510);
         filling = true;
-        (Quiet.IsChecked, Nice.IsChecked, Peeking.IsChecked, Boot.IsChecked) = (quiet, settings.PlayNice, settings.Peek, Startup.Enabled);
+        (Quiet.IsChecked, Sounds.IsChecked, Nice.IsChecked, Peeking.IsChecked, Boot.IsChecked) = (quiet, settings.Sounds, settings.PlayNice, settings.Peek, Startup.Enabled);
         Label();
         filling = false;
         Critters.Children.Clear();
