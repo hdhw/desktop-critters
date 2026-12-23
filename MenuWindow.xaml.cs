@@ -10,10 +10,12 @@ public partial class MenuWindow : Window
     readonly HashSet<string> taken = new(StringComparer.OrdinalIgnoreCase);
     const string Tip = "Tap to bring critters out or send them home";
     UIElement[] tiles = [];
-    bool filling, dressing;
+    bool filling, dressing, tuning;
 
     public event Action? AskFo, Fed, Surprised, Partied, Performed;
     public event Action<Game>? Played;
+    // No show means a random one.
+    public event Action<Show?>? Watched;
     public Func<(string Name, IEnumerable<(string, ImageSource, bool)> Items)>? Closet;
     public Action<string, bool>? Wore;
     public event Action<string>? Added;
@@ -32,6 +34,7 @@ public partial class MenuWindow : Window
         Surprise.Click += (_, _) => { Hide(); Surprised?.Invoke(); };
         Dance.Click += (_, _) => { Hide(); Partied?.Invoke(); };
         Dress.Click += (_, _) => { if (dressing) ShowCritters(); else ShowCloset(); };
+        Watch.Click += (_, _) => { if (tuning) ShowCritters(); else ShowGuide(); };
         Perform.Click += (_, _) => { Hide(); Performed?.Invoke(); };
         Tower.Click += (_, _) => { Hide(); Played?.Invoke(Game.Tower); };
         Parade.Click += (_, _) => { Hide(); Played?.Invoke(Game.Parade); };
@@ -77,16 +80,45 @@ public partial class MenuWindow : Window
             taken.Add(name);
             Critters.Children.Add(Tile(name, icon, chosen.Contains(name), on => Picked!(name, on)));
         }
-        (tiles, dressing) = (Critters.Children.Cast<UIElement>().ToArray(), false);
-        (Hint.Text, Dress.Content) = (Tip, "Dress up");
+        tiles = Critters.Children.Cast<UIElement>().ToArray();
+        Label("");
     }
 
-    CheckBox Tile(string name, ImageSource icon, bool chosen, Func<bool, bool> change)
+    static StackPanel Face(string name, ImageSource icon)
     {
         var stack = new StackPanel();
         stack.Children.Add(new Image { Source = icon, Width = 60, Height = 45 });
         stack.Children.Add(new TextBlock { Text = name, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 4, 0, 0), FontSize = 12 });
-        var button = new CheckBox { Style = (Style)FindResource("Item"), Content = stack, IsChecked = chosen, Padding = new Thickness(6), HorizontalContentAlignment = HorizontalAlignment.Center };
+        return stack;
+    }
+
+    // The TV guide takes the critters' place, like the closet does.
+    void ShowGuide()
+    {
+        Critters.Children.Clear();
+        foreach (var show in DesktopCritters.Show.All.Prepend(null))
+        {
+            var name = show?.Name ?? "Surprise me";
+            var button = new Button { Style = (Style)FindResource("Item"), Content = Face(name, TvView.Icon(show)), Padding = new Thickness(4, 6, 4, 6), HorizontalContentAlignment = HorizontalAlignment.Center, ToolTip = show?.Title };
+            AutomationProperties.SetName(button, name);
+            button.Click += (_, _) => { Hide(); Watched?.Invoke(show); };
+            Critters.Children.Add(button);
+        }
+        Label("guide");
+        ((UIElement)Critters.Children[0]).Focus();
+    }
+
+    void Label(string page, string name = "")
+    {
+        (dressing, tuning) = (page == "closet", page == "guide");
+        Hint.Text = dressing ? $"Tap to dress up {name}" : tuning ? "What's on? Tap a show, then sit back" : Tip;
+        Dress.Content = dressing ? "Back to critters" : "Dress up";
+        Watch.Content = tuning ? "Back to critters" : "Watch a show";
+    }
+
+    CheckBox Tile(string name, ImageSource icon, bool chosen, Func<bool, bool> change)
+    {
+        var button = new CheckBox { Style = (Style)FindResource("Item"), Content = Face(name, icon), IsChecked = chosen, Padding = new Thickness(6), HorizontalContentAlignment = HorizontalAlignment.Center };
         AutomationProperties.SetName(button, name);
         Toggle(button, on =>
         {
@@ -109,16 +141,14 @@ public partial class MenuWindow : Window
             Critters.Children.Add(tile);
             if (item == focus) tile.Focus();
         }
-        dressing = true;
-        (Hint.Text, Dress.Content) = ($"Tap to dress up {name}", "Back to critters");
+        Label("closet", name);
     }
 
     void ShowCritters()
     {
         Critters.Children.Clear();
         foreach (var tile in tiles) Critters.Children.Add(tile);
-        dressing = false;
-        (Hint.Text, Dress.Content) = (Tip, "Dress up");
+        Label("");
     }
 
     void AddCritter()

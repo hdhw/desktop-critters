@@ -3,7 +3,10 @@
   <Border Margin="14" CornerRadius="22" Background="{DynamicResource Night}" BorderBrush="{DynamicResource Pink}" BorderThickness="2" Padding="8" KeyboardNavigation.DirectionalNavigation="Cycle">
     <Border.Effect><DropShadowEffect BlurRadius="14" ShadowDepth="3" Opacity="0.3"/></Border.Effect>
     <StackPanel Width="480">
-      <Button x:Name="Ask" Style="{StaticResource Solid}" Background="{DynamicResource Pink}" Content="♥ Ask Fo ♥" AutomationProperties.Name="Ask Fo"/>
+      <UniformGrid Columns="2">
+        <Button x:Name="Ask" Style="{StaticResource Solid}" Background="{DynamicResource Pink}" Content="♥ Ask Fo ♥" AutomationProperties.Name="Ask Fo" Margin="0,0,4,0"/>
+        <Button x:Name="Watch" Style="{StaticResource Solid}" Background="{StaticResource Mint}" Content="Watch a show" Margin="4,0,0,0"/>
+      </UniformGrid>
       <TextBlock x:Name="Hint" Text="Tap to bring critters out or send them home" Foreground="{DynamicResource Dim}" FontSize="12" HorizontalAlignment="Center" Margin="0,8,0,0"/>
       <TextBlock x:Name="Status" Foreground="{DynamicResource Ink}" TextWrapping="Wrap" TextAlignment="Center" Margin="12,6,12,0"/>
       <ScrollViewer x:Name="Shelf" MaxHeight="510" VerticalScrollBarVisibility="Auto" Margin="0,6"><UniformGrid x:Name="Critters" Columns="6"/></ScrollViewer>

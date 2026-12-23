@@ -61,8 +61,11 @@ public static class Native
     public static void Move(nint window, double x, double y) =>
         SetWindowPos(window, 0, (int)Math.Round(x * Scale), (int)Math.Round(y * Scale), 0, 0, 0x0001 | 0x0004 | 0x0010);
 
-    // Keeps the pet out of Alt+Tab and stops clicks on it from stealing focus.
-    public static void MakePet(nint window) => SetWindowLongPtrW(window, -20, GetWindowLongPtrW(window, -20) | 0x80 | 0x08000000);
+    // Puts a window in front of the other always-on-top ones.
+    public static void Raise(nint window) => SetWindowPos(window, -1, 0, 0, 0, 0, 0x0001 | 0x0002 | 0x0010);
+
+    // Keeps the pet out of Alt+Tab and stops clicks on it from stealing focus. Clicks pass through a ghost.
+    public static void MakePet(nint window, bool ghost = false) => SetWindowLongPtrW(window, -20, GetWindowLongPtrW(window, -20) | 0x80 | 0x08000000 | (ghost ? 0x20 : 0));
 
     public static byte[] ScreenJpeg()
     {

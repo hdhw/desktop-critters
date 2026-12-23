@@ -8,6 +8,10 @@ You can throw them.
 
 ![A critter being thrown](docs/throw.gif)
 
+They have their own TV channel. It's not good TV.
+
+![Critters putting on a cooking show inside a little pixel TV](docs/show.gif)
+
 They stack up. It never lasts.
 
 ![Critters climbing into a tower that topples](docs/tower.gif)
@@ -42,6 +46,7 @@ The exe isn't signed, so Windows may warn you the first time you open it.
 - If one stares at another too weirdly, they may fight. Most make up, but enemies hold a grudge. Pick one up to break it up, or turn on **Play nice** in the menu.
 - Right-click one and pick **Dress up** for hats, glasses and neckwear. In December they start out in Santa hats. Your own pictures can wear hats too.
 - **Do something!**, **Dance party**, **Critter tower**, **Parade** and **Play tag** in the menu make things happen right away. They also do it all on their own.
+- **Watch a show** in the menu and a little TV pops up. Two or three critters put on costumes and act out one of 10 shows, from a cooking show to court, while everyone else sits outside and watches. Grab an actor to take it off the air. Clicks go through the TV. Every so often one airs by itself while you're not touching the PC.
 - After a minute away they roam your screen. Come back and they panic and jump at your cursor.
 - **Right-click** to choose critters, give a snack, turn off their noises, mute them completely, or change the settings. Opening the exe again also brings up the menu.
 

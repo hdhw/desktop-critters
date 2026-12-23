@@ -1,6 +1,6 @@
 namespace DesktopCritters;
 
-public enum Role { None, Meet, Chat, Cuddle, Stare, Mad, Brawl, Tower, Wobble }
+public enum Role { None, Meet, Chat, Cuddle, Stare, Mad, Brawl, Tower, Wobble, Star }
 
 // Runs at most one meeting at a time: a chat, or a weird look that may end in a dust cloud. Bonds.cs remembers how it went.
 public sealed class Beef(Bonds bonds)
@@ -9,7 +9,7 @@ public sealed class Beef(Bonds bonds)
 
     static readonly string[] Huh = ["what r u looking at??", "problem???", "why u staring", "excuse me??", "u wanna go??"];
     static readonly string[] Peaceful = ["oh. ur cute", "nvm, nice face", "just admiring u", "u had a crumb"];
-    static readonly string[] Hits = ["BONK!", "POW!", "bap bap bap", "SMACK!", "boof!"];
+    public static readonly string[] Hits = ["BONK!", "POW!", "bap bap bap", "SMACK!", "boof!"];
     static readonly string[] Grudge = ["this isn't over", "hmph!!", "i'll remember this"];
     static readonly string[] Warm = ["so warm...", "*snuggle*", "5 more minutes", "ur so soft"];
     static readonly string[] Won = ["HAH!", "undefeated", "too easy", "who's tiny now"];
@@ -55,6 +55,15 @@ public sealed class Beef(Bonds bonds)
         foreach (var pet in dancers) pet.Party();
         dancers.FirstOrDefault()?.Say("PARTY!!!", 3, Sound.Song);
         return dancers.Count > 0;
+    }
+
+    // One frame of a dust cloud fight.
+    public static void Tangle(Pet a, Pet b, double middle, double time, double now)
+    {
+        var close = Math.Max(5 * Pet.Px, Gap / 2 * (1 - time * 3));
+        var left = a.X < b.X ? -1 : 1;
+        a.PutAt(middle + left * close + Math.Sin(now * 31) * 7);
+        b.PutAt(middle - left * close + Math.Sin(now * 37 + 2) * 7);
     }
 
     // The worse two critters get along, the likelier a meeting starts with a stare instead of a chat.
@@ -204,10 +213,8 @@ public sealed class Beef(Bonds bonds)
                 Stop(now);
                 break;
             case Stage.Brawling:
-                var close = Math.Max(5 * Pet.Px, Gap / 2 * (1 - time * 3));
                 var left = a.X < b.X ? -1 : 1;
-                a.PutAt(middle + left * close + Math.Sin(now * 31) * 7);
-                b.PutAt(middle - left * close + Math.Sin(now * 37 + 2) * 7);
+                Tangle(a, b, middle, time, now);
                 if (now > nextHit)
                 {
                     (random.Next(2) == 0 ? a : b).Say(Any(Hits), 0.6, Sound.Bonk);

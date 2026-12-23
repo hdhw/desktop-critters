@@ -107,6 +107,33 @@ public static class Previews
             Shoot(field, Path.Combine(folder, $"tower_{f:000}.png"));
         }
 
+        var room = new Rect(0, 0, 1000, 330);
+        var actors = new[] { "Bao", "Rusty", "Bun", "Boop" }.Select((name, i) =>
+        {
+            var pet = new Pet((_, _) => room, room) { Name = name };
+            pet.Start(60 + i * 220, room.Bottom - Pet.H);
+            pet.Step(0, 0, new(500, 100));
+            return (Pet: pet, View: new PetView());
+        }).ToList();
+        var studio = new Studio();
+        var tv = new TvView();
+        var set = new Canvas { Width = room.Width, Height = room.Height, Background = Paper, ClipToBounds = true };
+        set.Children.Add(tv);
+        foreach (var one in actors) set.Children.Add(one.View);
+        studio.Start(Show.All[0], actors.Select(o => o.Pet), 0, true, false, 0);
+        for (var f = 0; f < 1200 && (studio.Active || f < 5); f++)
+        {
+            for (var i = 1; i <= 4; i++)
+            {
+                studio.Step((f + i / 4.0) / Fps, actors.Select(o => o.Pet).ToList(), false, 0, false);
+                foreach (var one in actors) one.View.Show(one.Pet.Step((f + i / 4.0) / Fps, 0, new(500, 100)));
+            }
+            foreach (var one in actors) { Canvas.SetLeft(one.View, one.Pet.X); Canvas.SetTop(one.View, one.Pet.Y); }
+            tv.Visibility = studio.Screen == null ? Visibility.Hidden : Visibility.Visible;
+            if (studio.Screen is { } live) { tv.Show(live); Canvas.SetLeft(tv, live.Spot.X); Canvas.SetTop(tv, live.Spot.Y); }
+            Shoot(set, Path.Combine(folder, $"show_{f:0000}.png"));
+        }
+
         var stage = new Rect(0, 0, 900, 360);
         var pet = new Pet((_, _) => stage, stage) { Name = "Boba" };
         pet.Start(0, stage.Bottom - Pet.H);
@@ -176,6 +203,8 @@ public static class Previews
                 menu.Closet = () => ("Bao", Item.All.Select(i => (i.Name, PetView.Icon(model, i.Name), i.Name == "Crown")));
                 menu.Dress.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
                 Shoot((FrameworkElement)menu.Content, Path.Combine(folder, "menu_closet.png"));
+                menu.Watch.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+                Shoot((FrameworkElement)menu.Content, Path.Combine(folder, "menu_guide.png"));
             }
             menu.Hide();
         }

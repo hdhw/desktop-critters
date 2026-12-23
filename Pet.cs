@@ -28,7 +28,7 @@ public sealed class Pet(Func<double, double, Rect> workArea, Rect screens)
     static readonly string[] Maybe = ["okay... maybe later", "it's fine. i'm fine.", "i'll save it for later"];
     static readonly string[] Bumps = ["ow.", "nailed it", "10/10 landing", "gravity works"];
 
-    enum Quirk { Dance, Yawn, Sneeze, Twirl, Bubbles, Butterfly, Hiccups, Zoomies, Juggle, Rain, Cool, Flower, Balloon, Magic, Sing, Trick }
+    public enum Quirk { Dance, Yawn, Sneeze, Twirl, Bubbles, Butterfly, Hiccups, Zoomies, Juggle, Rain, Cool, Flower, Balloon, Magic, Sing, Trick }
     enum Meal { None, Asking, Eating }
 
     readonly Random random = new();
@@ -51,6 +51,8 @@ public sealed class Pet(Func<double, double, Rect> workArea, Rect screens)
     public string Name { get; set; } = Critter.All[0].Name;
     public bool Quiet { get; set; }
     public string Outfit { get; set; } = "";
+    // Worn over the outfit for as long as a show lasts.
+    public string? Costume { get; set; }
     public bool Busy { get; set; }
     public bool Falling { get; private set; }
     public bool Roaming { get; private set; }
@@ -93,7 +95,7 @@ public sealed class Pet(Func<double, double, Rect> workArea, Rect screens)
         Make(sound, line);
     }
 
-    void Make(Sound sound, string words = "")
+    public void Make(Sound sound, string words = "")
     {
         // Petting repeats quickly, so let one purr finish before the next.
         if (Quiet || (sound == Sound.Purr && Now - purred < 0.9)) return;
@@ -206,6 +208,15 @@ public sealed class Pet(Func<double, double, Rect> workArea, Rect screens)
     {
         loved = Now;
         if (line != null) Say(line, 5, Sound.Twinkle);
+    }
+
+    public void Hop() => hopped = Now;
+    public void Do(Quirk move) => Start(move);
+    // Eats without leaving the show.
+    public void Nibble()
+    {
+        (meal, mealAt) = (Meal.Eating, Now);
+        Make(Sound.Munch);
     }
 
     // Being hungry is only for fun: ignoring the bowl has no downside.
@@ -412,7 +423,8 @@ public sealed class Pet(Func<double, double, Rect> workArea, Rect screens)
             if (Role == Role.None && !Partying) Roam(idle);
             if (scaredAt is { } since && now - since > 0.5) Leap(cursor);
         }
-        var calm = !asleep && grab == null && !Falling && !Roaming && scaredAt == null && Role == Role.None && !GettingUp && !Partying;
+        var able = !asleep && grab == null && !Falling && !Roaming && scaredAt == null && !GettingUp && !Partying;
+        var calm = able && Role == Role.None;
         if (floating) Float(dt, calm);
         if (Asking && now - mealAt > 25)
         {
@@ -459,7 +471,7 @@ public sealed class Pet(Func<double, double, Rect> workArea, Rect screens)
             if (random.Next(2) == 0) DoTrick();
             else StartQuirk();
         }
-        var quirking = calm && !walking && meal == Meal.None && now - quirkStart < QuirkLength;
+        var quirking = (calm || able && Role == Role.Star) && !walking && meal == Meal.None && now - quirkStart < QuirkLength;
         if (quirking && quirk == Quirk.Magic && !vanished && now - quirkStart > 1)
         {
             vanished = true;
@@ -639,7 +651,7 @@ public sealed class Pet(Func<double, double, Rect> workArea, Rect screens)
         if (Role == Role.Cuddle && !walking) (mood, fx, phase, lean) = ((int)(now / 1.5) % 2 == 0 ? Mood.Closed : Mood.Adore, Fx.Hearts, now / 2 % 1, (flip ? 1.6 : -1.6) + Math.Sin(now * 3) * 0.4);
         if (!airborne && !walking && love >= 1)
         {
-            if (Role == Role.Chat) glance = new(flip ? 0.6 : -0.6, 0);
+            if (Role == Role.Chat || Role == Role.Star && !quirking) glance = new(flip ? 0.6 : -0.6, 0);
             if (Role is Role.Stare or Role.Mad) (mood, glance) = (Role == Role.Stare ? Mood.Stare : Mood.Angry, new(flip ? 0.6 : -0.6, 0));
             if (Role == Role.Mad) lean = Math.Sin(now * 40) * 0.4;
             if (Role == Role.Brawl) (mood, fx, phase, lean, lift, wide) = (Mood.Angry, Fx.Cloud, (int)(now * 12) % 1000, Math.Sin(now * 33) * 3, Math.Abs(Math.Sin(now * 21)) * 14, 1);
@@ -662,6 +674,6 @@ public sealed class Pet(Func<double, double, Rect> workArea, Rect screens)
             : Busy ? "thinking" + new string('.', 1 + (int)(now * 2) % 3) : Saying;
         var pop = rush || asleep || Busy ? 1 : Math.Min(1, 0.6 + (now - saidAt) * 3);
         return new(Name, thrown && Falling ? angle : tilt, turned, stride, wide, tall, airborne || crouch ? (int)(now * 14) % 4 : 0, rush, mood, gasp,
-            lift, !asleep && (int)(now * 1.8) % 2 == 0, lean, glance.X, glance.Y, fx, fx == Fx.None ? 0 : phase, words, words == "" ? 1 : pop, !airborne && !floating && Y >= Area.Bottom - H - 2, bowl, Outfit);
+            lift, !asleep && (int)(now * 1.8) % 2 == 0, lean, glance.X, glance.Y, fx, fx == Fx.None ? 0 : phase, words, words == "" ? 1 : pop, !airborne && !floating && Y >= Area.Bottom - H - 2, bowl, Costume is null or "" ? Outfit : Costume);
     }
 }

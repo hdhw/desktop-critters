@@ -14,6 +14,8 @@ public sealed class Den
     readonly Bonds bonds;
     readonly Beef beef;
     readonly Troupe troupe;
+    readonly Studio studio = new();
+    readonly TvWindow tv = new();
     readonly Settings settings;
     readonly MenuWindow menu;
     readonly ChatWindow chat;
@@ -47,6 +49,12 @@ public sealed class Den
         {
             if (windows.Count < 2) clicked.Say("i need a friend\nfor that!");
             else Ask((pets, now) => troupe.Start(game, pets, now, true));
+        };
+        menu.Watched += show =>
+        {
+            var needed = show?.Cast ?? 2;
+            if (windows.Count < needed) clicked.Say($"we need {needed} critters\nfor that show!");
+            else Ask((pets, now) => studio.Start(show, pets, now, true, settings.PlayNice));
         };
         menu.Hushed += on => { quiet = on; foreach (var window in windows) window.Pet.Quiet = on; };
         menu.Added += name => { FindPictures(); Pick(name, true); };
@@ -125,7 +133,7 @@ public sealed class Den
     void Ask(Func<List<Pet>, double, bool> activity)
     {
         (wanted, wantedUntil) = (activity, clock.Elapsed.TotalSeconds + 60);
-        if (beef.Active || troupe.Active) clicked.Say("in a sec!");
+        if (beef.Active || troupe.Active || studio.Active) clicked.Say("in a sec!");
     }
 
     void Surprise()
@@ -141,11 +149,13 @@ public sealed class Den
         var pets = windows.Select(w => w.Pet).ToList();
         if (now > wantedUntil) wanted = null;
         // Waits for landings and wobbles too, so nobody is left out.
-        if (wanted != null && !beef.Active && !troupe.Active && !pets.Any(p => p.Falling || p.GettingUp || p.Partying) && wanted(pets, now)) wanted = null;
-        if (!troupe.Active && (wanted == null || beef.Active)) beef.Step(now, pets, !settings.PlayNice);
-        troupe.Step(now, pets, beef.Active);
+        if (wanted != null && !beef.Active && !troupe.Active && !studio.Active && !pets.Any(p => p.Falling || p.GettingUp || p.Partying) && wanted(pets, now)) wanted = null;
+        if (!troupe.Active && !studio.Active && (wanted == null || beef.Active)) beef.Step(now, pets, !settings.PlayNice);
+        troupe.Step(now, pets, beef.Active || studio.Active);
+        studio.Step(now, pets, beef.Active || troupe.Active || wanted != null, idle, settings.PlayNice);
+        if (tv.Show(studio.Screen)) foreach (var window in windows) window.Raise();
         foreach (var window in windows) window.Show(window.Pet.Step(now, idle, cursor), pictures.GetValueOrDefault(window.Pet.Name));
-        timer.Interval = TimeSpan.FromMilliseconds(windows.Min(w => w.Pet.Delay));
+        timer.Interval = TimeSpan.FromMilliseconds(Math.Min(studio.Active ? 33 : 100, windows.Min(w => w.Pet.Delay)));
     }
 
     // Any PNG in the skins folder becomes a critter named after its file.

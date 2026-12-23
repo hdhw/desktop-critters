@@ -15,6 +15,7 @@ public static class SelfCheck
             Moves();
             Fights();
             Games();
+            Shows();
             Cut();
             Task.Run(Online).GetAwaiter().GetResult();
             Console.Out.WriteLine("All checks passed");
@@ -189,6 +190,82 @@ public static class SelfCheck
         Must(Item.Change(outfit, Item.All.First(i => i.Name == "Scarf"), false) == "Crown", "things come off");
     }
 
+    static void Shows()
+    {
+        Must(Show.All.Select(s => s.Name).Distinct().Count() == Show.All.Length, "shows have their own names");
+        foreach (var show in Show.All)
+        {
+            Must(show.Icon.Length == 5 && show.Icon.All(r => r.Length == 5), show.Name + " has a 5x5 icon");
+            Must(show.Costumes.All(c => Item.Worn(c).Count() == c.Split(',', StringSplitOptions.RemoveEmptyEntries).Length), show.Name + " has real costumes");
+            foreach (var beat in show.Episodes.SelectMany(Beat.Read))
+            {
+                var fits = beat.Who is "*" or "crowd" || beat.Who.Split('+').All(w => w.Length == 1 && "abc".IndexOf(w[0]) is var i && i >= 0 && i < show.Cast) && (beat.Do != "fight" || beat.Who.Contains('+'));
+                Must(fits && Studio.CanDo(beat), $"{show.Name} can play \"{beat}\"");
+                Must(beat.Line.Length <= (beat.Who == "*" ? 80 : 75), $"\"{beat.Line}\" fits");
+            }
+        }
+
+        var screen = new Rect(0, 0, 1600, 900);
+        double now = 0, floor = 900 - Pet.H, longest = 0;
+        var heard = new List<string>();
+        var brawled = false;
+        var everyone = new[] { "Bao", "Moo", "Bun", "Donut", "Baa", "Flan", "Koko" }.Select((name, i) =>
+        {
+            var pet = new Pet((_, _) => screen, screen) { Name = Critter.All.Any(c => c.Name == name) ? name : "Sprinkle", Outfit = "Halo" };
+            pet.Start(i * 200, floor);
+            pet.Noise += (_, words) => heard.Add(words);
+            return pet;
+        }).ToList();
+        var pets = everyone;
+        var studio = new Studio();
+        void Pass(double seconds)
+        {
+            for (var end = now + seconds; now < end;)
+            {
+                studio.Step(now += 0.016, pets, false, 0, true);
+                foreach (var pet in pets) pet.Step(now, 0, new(0, 0));
+                brawled |= pets.Any(p => p.Role == Role.Brawl);
+            }
+        }
+        void Begin(Show? show, int episode, bool nice)
+        {
+            for (var end = now + 90; !(pets.All(p => p.Available && p.Y == floor) && studio.Start(show, pets, now, true, nice, episode)) && now < end;) Pass(0.1);
+            Must(studio.Active, (show?.Name ?? "a random show") + " starts");
+        }
+        void Wrap(string what)
+        {
+            var from = now;
+            for (var broken = false; studio.Active; broken |= studio.Screen is { Broken: true })
+            {
+                Must(!broken && now - from < 150, what + " plays to the end");
+                Pass(0.1);
+            }
+            longest = Math.Max(longest, now - from);
+            Must(studio.Screen == null && pets.All(p => p.Role == Role.None && p.Costume == null && p.Outfit == "Halo" && p.Y == floor && p.X >= -60 && p.X <= 1440), what + " puts everyone back");
+        }
+        foreach (var show in Show.All)
+            for (var episode = 0; episode < show.Episodes.Length; episode++)
+            {
+                pets = episode == 0 ? everyone : everyone.Take(show.Cast).ToList();
+                Begin(show, episode, false);
+                Wrap($"{show.Name} {episode + 1}");
+            }
+        Must(brawled, "shows have fights");
+        Must(!heard.Any(l => l.IndexOfAny(['{', '[', '|']) >= 0), "every blank is filled in");
+        brawled = false;
+        Begin(Show.All.First(s => s.Name == "Wrestling"), 0, true); Wrap("nice wrestling");
+        Must(!brawled, "play nice turns fights into dancing");
+
+        pets = everyone.Take(2).ToList();
+        Must(!studio.Start(Show.All.First(s => s.Cast == 3), pets, now, true, false), "a show needs its whole cast");
+        Begin(null, -1, false); Pass(8);
+        pets[0].Press(new(0, 0)); Pass(0.1);
+        Must(studio.Screen is { Broken: true } && pets[1].Role == Role.None && pets[1].Costume == null, "grabbing an actor stops the show");
+        pets[0].Release(); Pass(4);
+        Must(!studio.Active, "the TV goes away");
+        Must(longest < 100, "episodes are short");
+    }
+
     static void Fights()
     {
         var screen = new Rect(0, 0, 1600, 900);
@@ -229,7 +306,7 @@ public static class SelfCheck
         {
             var wave = Sfx.Wave(sound, "Bun", "hello there");
             var loudest = Enumerable.Range(22, wave.Length / 2 - 22).Max(i => Math.Abs((int)BitConverter.ToInt16(wave, i * 2)));
-            Must(wave.Length > 1000 && (wave.Length < 44100 || sound == Sound.Song) && loudest is > 1000 and < 12000, sound + " can be heard but isn't loud");
+            Must(wave.Length > 1000 && (wave.Length < 44100 || sound == Sound.Song || sound >= Sound.Laugh && wave.Length < 90000) && loudest is > 1000 and < 12000, sound + " can be heard but isn't loud");
         }
         brawled = close = false;
         foreach (var (tier, chats) in Chat.All)

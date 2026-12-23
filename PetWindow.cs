@@ -38,6 +38,8 @@ public sealed class PetWindow : Window
         MouseRightButtonUp += (_, _) => den.OpenMenu(pet);
     }
 
+    public void Raise() => Native.Raise(handle);
+
     public void Show(Pose pose, BitmapSource? picture)
     {
         view.Show(pose, picture);

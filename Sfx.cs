@@ -2,7 +2,7 @@ using System.Media;
 
 namespace DesktopCritters;
 
-public enum Sound { Talk, Squeak, Whoosh, Plop, Boing, Purr, Munch, Gasp, Bonk, Pop, Twinkle, Flutter, Puff, Bubble, Hic, Song }
+public enum Sound { Talk, Squeak, Whoosh, Plop, Boing, Purr, Munch, Gasp, Bonk, Pop, Twinkle, Flutter, Puff, Bubble, Hic, Song, Laugh, Clap, Jingle }
 
 // Every noise is made from scratch here, so there are no audio files to ship.
 public static class Sfx
@@ -21,7 +21,7 @@ public static class Sfx
     {
         // Each critter gets its own voice, the same one every time.
         var voice = 420 + name.Sum(c => c * 7) % 420;
-        var samples = new double[(int)(Rate * (sound == Sound.Song ? 6.4 : 0.95))];
+        var samples = new double[(int)(Rate * (sound == Sound.Song ? 6.4 : sound >= Sound.Laugh ? 2 : 0.95))];
         var used = 0;
 
         void Note(double at, double seconds, double from, double to, double gain = 0.12, double hiss = 0)
@@ -67,6 +67,16 @@ public static class Sfx
                     Note(i * 0.2, 0.18, pitch, pitch, 0.08);
                     if (i % 2 == 0) Note(i * 0.2, 0.09, 150, 60, 0.13);
                 }
+                break;
+            case Sound.Laugh:
+                // Five little voices going "ha ha ha", each at its own speed.
+                for (var who = 0; who < 5; who++)
+                    for (var i = 0; i < 7; i++) Note(who * 0.05 + i * (0.17 + who * 0.013), 0.1, 330 + who * 95 - i * 9, 270 + who * 80 - i * 9, 0.045, 0.3);
+                break;
+            case Sound.Clap: for (var i = 0; i < 70; i++) Note(Random.Shared.NextDouble() * 1.8, 0.03, 900, 500, 0.07, 0.95); break;
+            case Sound.Jingle:
+                int[] steps = [0, 4, 7, 12, 7, 12, 16];
+                for (var i = 0; i < steps.Length; i++) Note(i * 0.16, i == 6 ? 0.7 : 0.15, 392 * Math.Pow(2, steps[i] / 12.0), 392 * Math.Pow(2, steps[i] / 12.0), 0.1);
                 break;
             case Sound.Puff: Note(0, 0.3, 200, 90, 0.18, 0.9); break;
         }
