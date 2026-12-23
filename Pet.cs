@@ -363,6 +363,8 @@ public sealed class Pet(Func<double, double, Rect> workArea, Rect screens)
         drift *= 0.4;
         if (speed <= -50 * Px) return;
         Falling = false;
+        // A trick that came due in the air would cut off the landing.
+        quirkAt = Math.Max(quirkAt, Now + 5);
         if (thrown)
         {
             // Settles onto whichever side is closest, carrying on from the angle it tumbled to.

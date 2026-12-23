@@ -24,6 +24,10 @@ public sealed class Den
     // The last group activity asked for, waiting for whatever is going on to finish.
     Func<List<Pet>, double, bool>? wanted;
     double wantedUntil;
+    // Infinite TV: the next show starts as soon as everyone is free again.
+    bool endless, writing;
+    Show? favorite;
+    string gossip = "";
 
     public Den(Settings settings)
     {
@@ -39,7 +43,7 @@ public sealed class Den
         foreach (var window in windows) window.Pet.DropIn(window.Pet == clicked ? $"hi {Environment.UserName.ToLowerInvariant()} :3" : "hiii");
 
         chat = new ChatWindow(clicked, settings);
-        menu = new MenuWindow(settings) { Picked = Pick, Closet = Closet, Wore = Wear };
+        menu = new MenuWindow(settings) { Picked = Pick, Closet = Closet, Wore = Wear, OnAir = () => endless || studio.Active };
         menu.AskFo += () => OpenChat(clicked);
         menu.Fed += () => clicked.Feed();
         menu.Surprised += Surprise;
@@ -54,7 +58,17 @@ public sealed class Den
         {
             var needed = show?.Cast ?? 2;
             if (windows.Count < needed) clicked.Say($"we need {needed} critters\nfor that show!");
-            else Ask((pets, now) => studio.Start(show, pets, now, true, settings.PlayNice));
+            else
+            {
+                endless = show == DesktopCritters.Show.Infinite;
+                favorite = endless ? null : show;
+                Air(favorite);
+            }
+        };
+        menu.SwitchedOff += () =>
+        {
+            (endless, wanted) = (false, null);
+            if (studio.Active) studio.End(clock.Elapsed.TotalSeconds);
         };
         menu.Hushed += on => { quiet = on; foreach (var window in windows) window.Pet.Quiet = on; };
         menu.Added += name => { FindPictures(); Pick(name, true); };
@@ -136,6 +150,24 @@ public sealed class Den
         if (beef.Active || troupe.Active || studio.Active) clicked.Say("in a sec!");
     }
 
+    void Air(Show? show) => Ask((pets, now) => studio.Start(show, pets, now, true, settings.PlayNice));
+
+    // Keeps new episodes coming while people watch. With peeking off, nothing goes to Fo and the TV shows reruns.
+    async void WriteMore()
+    {
+        if (writing || !settings.Peek || !Fo.HasKey || windows.Count < 2) return;
+        if (studio.Fresh.Count > 1 && (favorite == null || studio.Fresh.Any(f => f.Show == favorite))) return;
+        writing = true;
+        try
+        {
+            var shows = DesktopCritters.Show.All.Where(s => s.Cast <= windows.Count).OrderBy(s => s == favorite ? -1 : Random.Shared.NextDouble()).Take(4).ToList();
+            var fresh = await Writers.Write(shows, gossip);
+            if (settings.Peek) studio.Fresh.AddRange(fresh);
+        }
+        catch (Exception) { }
+        finally { writing = false; }
+    }
+
     void Surprise()
     {
         var home = Critter.All.Select(c => c.Name).Concat(pictures.Keys).Where(name => windows.All(w => w.Pet.Name != name)).ToList();
@@ -147,12 +179,24 @@ public sealed class Den
         double now = clock.Elapsed.TotalSeconds, idle = Native.IdleSeconds;
         var cursor = Native.Cursor;
         var pets = windows.Select(w => w.Pet).ToList();
-        if (now > wantedUntil) wanted = null;
+        if (wanted != null && now > wantedUntil) (wanted, endless) = (null, false);
+        var watching = studio.Active;
+        if (endless && wanted == null && !studio.Active && !beef.Active && !troupe.Active)
+        {
+            // Nobody touched the PC for 20 minutes, so stop asking Fo for more.
+            if (idle > 1200)
+            {
+                endless = false;
+                clicked.Say("r u still\nwatching??");
+            }
+            else Air(null);
+        }
         // Waits for landings and wobbles too, so nobody is left out.
         if (wanted != null && !beef.Active && !troupe.Active && !studio.Active && !pets.Any(p => p.Falling || p.GettingUp || p.Partying) && wanted(pets, now)) wanted = null;
         if (!troupe.Active && !studio.Active && (wanted == null || beef.Active)) beef.Step(now, pets, !settings.PlayNice);
         troupe.Step(now, pets, beef.Active || studio.Active);
         studio.Step(now, pets, beef.Active || troupe.Active || wanted != null, idle, settings.PlayNice);
+        if (studio.Active && !watching) WriteMore();
         if (tv.Show(studio.Screen)) foreach (var window in windows) window.Raise();
         foreach (var window in windows) window.Show(window.Pet.Step(now, idle, cursor), pictures.GetValueOrDefault(window.Pet.Name));
         timer.Interval = TimeSpan.FromMilliseconds(Math.Min(studio.Active ? 33 : 100, windows.Min(w => w.Pet.Delay)));
@@ -226,7 +270,11 @@ public sealed class Den
                 var about = string.Join("\n", names.SelectMany((a, i) => names.Skip(i + 1).Select(b => (a, b))).OrderBy(_ => Random.Shared.Next()).Take(12).Select(pair => { var (a, b) = pair; return $"{a} and {b}: {bonds.Of(a, b).ToString().ToLowerInvariant()}"; }));
                 if (beef.LastFights != "") about += "\nLast fights: " + beef.LastFights;
                 var topics = await Peek.Banter(Native.ScreenJpeg(), about, names);
-                if (settings.Peek) beef.Hear(topics, clock.Elapsed.TotalSeconds);
+                if (!settings.Peek) return;
+                beef.Hear(topics, clock.Elapsed.TotalSeconds);
+                // Only the first 3 chats are about the user.
+                gossip = string.Join(" / ", topics.Take(3).SelectMany(t => t.Chat.Lines));
+                WriteMore();
                 return;
             }
             var tease = await Peek.Tease(Native.ScreenJpeg());

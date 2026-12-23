@@ -15,6 +15,8 @@ public sealed class Studio
     Dictionary<string, Pet> cast = [];
     List<Pet> crowd = [];
     Dictionary<Pet, double> marks = [];
+    List<double> seats = [];
+    readonly HashSet<Pet> late = [];
     Beat[] beats = [];
     Beat beat;
     Show show = Show.All[0];
@@ -25,6 +27,10 @@ public sealed class Studio
     double since, length, opened, middle, nextHit, nextAt = 900;
     int at;
     bool nice, fighting;
+    readonly HashSet<string> aired = [];
+
+    // Episodes from Fo that nobody has seen yet. Each one airs once.
+    public List<Episode> Fresh { get; } = [];
 
     public bool Active => stage != Stage.Off;
     public Screen? Screen { get; private set; }
@@ -45,7 +51,10 @@ public sealed class Studio
             .GroupBy(p => p.Area).OrderByDescending(g => g.Count()).FirstOrDefault()?.ToList() ?? [];
         var choices = Show.All.Where(s => s.Cast <= ready.Count && (wanted == null || s == wanted)).ToArray();
         if (choices.Length == 0) return false;
-        show = choices[random.Next(choices.Length)];
+        var premiere = episode < 0 ? Fresh.Find(f => choices.Contains(f.Show)) : null;
+        if (premiere != null) Fresh.Remove(premiere);
+        var picked = premiere ?? Rerun(choices, episode);
+        show = picked.Show;
         nice = playNice;
         cast = ready.Take(show.Cast).Select((pet, i) => (pet, i)).ToDictionary(p => "abc"[p.i].ToString(), p => p.pet);
 
@@ -63,6 +72,8 @@ public sealed class Studio
         var left = (crowd.Count + 1) / 2;
         for (var i = 0; i < crowd.Count; i++)
             marks[crowd[i]] = center - Pet.W / 2 + (i < left ? -Wide / 2 - Seat * (left - i - 0.5) : Wide / 2 + Seat * (i - left + 0.5));
+        seats = Enumerable.Range(0, perSide * 2).Select(i => center - Pet.W / 2 + (i % 2 == 0 ? -1 : 1) * (Wide / 2 + Seat * (i / 2 + 0.5)))
+            .Where(x => x >= area.Left && x <= area.Right - Pet.W && !marks.Values.Any(m => Math.Abs(m - x) < 1)).ToList();
         foreach (var (pet, mark) in marks)
         {
             pet.Engage(Role.Meet);
@@ -70,23 +81,35 @@ public sealed class Studio
         }
         for (var i = 0; i < show.Cast; i++) cast["abc"[i].ToString()].Costume = show.Costumes[i];
 
-        beats = Beat.Read(show.Episodes[episode < 0 ? random.Next(show.Episodes.Length) : episode]);
-        (caption, opened, at, last, fighting) = ("starting soon...", now, 0, null, false);
+        beats = Beat.Read(picked.Script);
+        (caption, opened, at, last, fighting) = (premiere != null ? "brand new episode!!" : "starting soon...", now, 0, null, false);
         Enter(Stage.Gathering, now);
         return true;
     }
 
-    // Fills in names and snacks, in capitals when the script shouts them, then settles each [this|that].
+    // Goes through every built-in episode before repeating one.
+    Episode Rerun(Show[] choices, int episode)
+    {
+        if (episode >= 0) return new(choices[0], choices[0].Episodes[episode]);
+        var all = choices.SelectMany(s => s.Episodes.Select(e => new Episode(s, e))).ToArray();
+        if (all.All(e => aired.Contains(e.Script))) aired.ExceptWith(all.Select(e => e.Script));
+        var left = all.Where(e => !aired.Contains(e.Script)).ToArray();
+        var picked = left[random.Next(left.Length)];
+        aired.Add(picked.Script);
+        return picked;
+    }
+
+    // Settles each [this|that] first, since a critter's name may have brackets too, then fills in names and snacks, in capitals when the script shouts them.
     string Fill(string line)
     {
-        foreach (var (role, pet) in cast) line = Put(line, role, pet.Name.ToLowerInvariant());
-        line = Put(Put(line, "food", Trick.Of(cast["a"].Name).Food), "yum", Trick.Of(cast["b"].Name).Food);
         for (int from; (from = line.IndexOf('[')) >= 0;)
         {
             var to = line.IndexOf(']', from);
             var options = line[(from + 1)..to].Split('|');
             line = line[..from] + options[random.Next(options.Length)] + line[(to + 1)..];
         }
+        line = Put(Put(line, "food", Trick.Of(cast["a"].Name).Food), "yum", Trick.Of(cast["b"].Name).Food);
+        foreach (var (role, pet) in cast) line = Put(line, role, pet.Name.ToLowerInvariant());
         return line;
         static string Put(string line, string key, string word) => line.Replace($"{{{key}}}", word).Replace($"{{{key.ToUpperInvariant()}}}", word.ToUpperInvariant());
     }
@@ -142,6 +165,35 @@ public sealed class Studio
         if (line != "") actor.Say(line, Reading(line));
     }
 
+    // Whoever was busy or away when the show began takes a free seat, instead of standing in front of the TV.
+    void SeatLatecomers(IReadOnlyList<Pet> pets)
+    {
+        foreach (var pet in crowd.Where(p => !pets.Contains(p) || p.Role == Role.None).ToList())
+        {
+            crowd.Remove(pet);
+            late.Remove(pet);
+            seats.Add(marks[pet]);
+            marks.Remove(pet);
+        }
+        var center = spot.X + (Wide - Pet.W) / 2;
+        foreach (var pet in pets.Where(p => p.Free && p.Role == Role.None && !marks.ContainsKey(p) && p.Area == cast["a"].Area))
+        {
+            if (seats.Count == 0) break;
+            var seat = seats.MinBy(x => Math.Abs(x - pet.X));
+            seats.Remove(seat);
+            marks[pet] = seat;
+            crowd.Add(pet);
+            late.Add(pet);
+            pet.Engage(Role.Star);
+            pet.GoTo(seat, true);
+        }
+        foreach (var pet in late.Where(p => p.Arrived).ToList())
+        {
+            late.Remove(pet);
+            pet.Engage(Role.Star, center);
+        }
+    }
+
     void React(string line)
     {
         var sound = beat.Do switch { "clap" => Sound.Clap, "gasp" => Sound.Gasp, _ => Sound.Laugh };
@@ -160,9 +212,11 @@ public sealed class Studio
             pet.Disengage();
         }
         (marks, crowd) = ([], []);
+        late.Clear();
     }
 
-    void End(double now)
+    // Also turns the TV off in the middle of a show.
+    public void End(double now)
     {
         Release();
         nextAt = now + 1200 + random.NextDouble() * 1200;
@@ -180,8 +234,9 @@ public sealed class Studio
             Start(null, pets, now, false, playNice);
             return;
         }
-        crowd.RemoveAll(p => !pets.Contains(p) || p.Role == Role.None);
         if (stage != Stage.Broken && cast.Values.Any(p => !pets.Contains(p) || p.Role == Role.None)) Break(now);
+        if (stage is Stage.Intro or Stage.Playing) SeatLatecomers(pets);
+        else crowd.RemoveAll(p => !pets.Contains(p) || p.Role == Role.None);
         var time = now - since;
         switch (stage)
         {

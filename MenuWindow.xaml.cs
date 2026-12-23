@@ -16,6 +16,8 @@ public partial class MenuWindow : Window
     public event Action<Game>? Played;
     // No show means a random one.
     public event Action<Show?>? Watched;
+    public event Action? SwitchedOff;
+    public Func<bool> OnAir { get; init; } = () => false;
     public Func<(string Name, IEnumerable<(string, ImageSource, bool)> Items)>? Closet;
     public Action<string, bool>? Wore;
     public event Action<string>? Added;
@@ -96,12 +98,19 @@ public partial class MenuWindow : Window
     void ShowGuide()
     {
         Critters.Children.Clear();
-        foreach (var show in DesktopCritters.Show.All.Prepend(null))
+        var on = OnAir();
+        foreach (var show in DesktopCritters.Show.All.Prepend(null).Prepend(DesktopCritters.Show.Infinite))
         {
-            var name = show?.Name ?? "Surprise me";
-            var button = new Button { Style = (Style)FindResource("Item"), Content = Face(name, TvView.Icon(show)), Padding = new Thickness(4, 6, 4, 6), HorizontalContentAlignment = HorizontalAlignment.Center, ToolTip = show?.Title };
+            var off = on && show == DesktopCritters.Show.Infinite;
+            var name = off ? "Turn off TV" : show?.Name ?? "Surprise me";
+            var button = new Button { Style = (Style)FindResource("Item"), Content = Face(name, TvView.Icon(off ? null : show)), Padding = new Thickness(4, 6, 4, 6), HorizontalContentAlignment = HorizontalAlignment.Center, ToolTip = off ? null : show?.Title };
             AutomationProperties.SetName(button, name);
-            button.Click += (_, _) => { Hide(); Watched?.Invoke(show); };
+            button.Click += (_, _) => 
+            {
+                Hide();
+                if (off) SwitchedOff?.Invoke();
+                else Watched?.Invoke(show);
+            };
             Critters.Children.Add(button);
         }
         Label("guide");

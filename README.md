@@ -47,6 +47,7 @@ The exe isn't signed, so Windows may warn you the first time you open it.
 - Right-click one and pick **Dress up** for hats, glasses and neckwear. In December they start out in Santa hats. Your own pictures can wear hats too.
 - **Do something!**, **Dance party**, **Critter tower**, **Parade** and **Play tag** in the menu make things happen right away. They also do it all on their own.
 - **Watch a show** in the menu and a little TV pops up. Two or three critters put on costumes and act out one of 10 shows, from a cooking show to court, while everyone else sits outside and watches. Grab an actor to take it off the air. Clicks go through the TV. Every so often one airs by itself while you're not touching the PC.
+- **Infinite TV** plays one show after another until you pick **Turn off TV**, or until you haven't touched the PC for 20 minutes. With a Fo key and screen peeking on, Fo keeps writing new episodes, some of them about your day. Otherwise you get reruns of the 20 built-in ones.
 - After a minute away they roam your screen. Come back and they panic and jump at your cursor.
 - **Right-click** to choose critters, give a snack, turn off their noises, mute them completely, or change the settings. Opening the exe again also brings up the menu.
 
@@ -60,7 +61,7 @@ The exe isn't signed, so Windows may warn you the first time you open it.
 
 ## Screen peeking
 
-A minute or two after it starts, and then every 10 to 20 minutes, a critter says "\*peeks\*", takes a screenshot of the monitor you're using, and lets Fo see it through a random Cloudflare link that lasts 90 seconds at most. With one critter out, Fo writes a tease. With more, Fo writes a few chats about what you're doing and other things, and gets the critters' names, relationships and recent fights too. Fo sees everything on that monitor. This needs a Fo key and [cloudflared](https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/downloads/), and you can turn it off in the right-click menu. With it off, nothing is sent and the critters use their built-in chats. Without cloudflared, a group still gets chats from Fo, just not about your screen.
+A minute or two after it starts, and then every 10 to 20 minutes, a critter says "\*peeks\*", takes a screenshot of the monitor you're using, and lets Fo see it through a random Cloudflare link that lasts 90 seconds at most. With one critter out, Fo writes a tease. With more, Fo writes a few chats about what you're doing and other things, and gets the critters' names, relationships and recent fights too. Fo sees everything on that monitor. This needs a Fo key and [cloudflared](https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/downloads/), and you can turn it off in the right-click menu. When a show starts or the critters get new chats, Fo may also write a few new TV episodes. For that it gets the last chats about you, but no new screenshot. With peeking off, nothing is sent, and the critters use their built-in chats and episodes. Without cloudflared, a group still gets chats from Fo, just not about your screen.
 
 ## Add your own
 

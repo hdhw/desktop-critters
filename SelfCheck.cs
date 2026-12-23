@@ -197,12 +197,7 @@ public static class SelfCheck
         {
             Must(show.Icon.Length == 5 && show.Icon.All(r => r.Length == 5), show.Name + " has a 5x5 icon");
             Must(show.Costumes.All(c => Item.Worn(c).Count() == c.Split(',', StringSplitOptions.RemoveEmptyEntries).Length), show.Name + " has real costumes");
-            foreach (var beat in show.Episodes.SelectMany(Beat.Read))
-            {
-                var fits = beat.Who is "*" or "crowd" || beat.Who.Split('+').All(w => w.Length == 1 && "abc".IndexOf(w[0]) is var i && i >= 0 && i < show.Cast) && (beat.Do != "fight" || beat.Who.Contains('+'));
-                Must(fits && Studio.CanDo(beat), $"{show.Name} can play \"{beat}\"");
-                Must(beat.Line.Length <= (beat.Who == "*" ? 80 : 75), $"\"{beat.Line}\" fits");
-            }
+            foreach (var script in show.Episodes) Must(Writers.Problem(show, script) == null, $"{show.Name}: {Writers.Problem(show, script)}");
         }
 
         var screen = new Rect(0, 0, 1600, 900);
@@ -264,6 +259,32 @@ public static class SelfCheck
         pets[0].Release(); Pass(4);
         Must(!studio.Active, "the TV goes away");
         Must(longest < 100, "episodes are short");
+
+        const string good = "a: hi {B}\nb near: [ok|no]\ncrowd laugh\na+b fight\n*: wow\na: bye";
+        var written = Writers.Read($"sure!\n```\n=== cooking\r\n{good}\n```\n=== Nope\n{good}\n=== News ===\n{good}");
+        Must(written.Select(e => e.Show.Name).SequenceEqual(["Cooking", "News"]), "Fo's episodes are read");
+        foreach (var bad in new[] { "c: hi", "a explode", "a fight", "a+a love", "a+b+c hop", "a: {", "a: [x", "a: x]", "a: {c}", "a: [a|[b|c]]", "a", "*", "crowd dance", "A: hi", "a: " + new string('x', 76) })
+            Must(Writers.Read($"=== Cooking\n{good}\n{bad}").Count == 0, $"\"{bad}\" never airs");
+        Must(Writers.Read("").Count == 0 && Writers.Read("===").Count == 0 && Writers.Read("=== Cooking").Count == 0, "an empty reply is ignored");
+
+        everyone[0].Name = "cat[1";
+        studio.Fresh.AddRange(written);
+        heard.Clear();
+        Begin(Show.All.First(s => s.Name == "News"), -1, false); Wrap("a new episode");
+        Must(studio.Fresh.Count == 1 && heard.Any(l => l is "ok" or "no"), "a new episode airs once");
+        Begin(null, -1, false); Pass(6);
+        studio.End(now); Pass(3);
+        Must(!studio.Active && pets.All(p => p.Role == Role.None && p.Costume == null && p.Y == floor), "the TV can be turned off");
+
+        pets = everyone.Take(2).ToList();
+        Begin(Show.All[0], 0, false); Pass(6);
+        everyone[2].PutAt(studio.Screen!.Value.Spot.X + 290);
+        pets = everyone.Take(3).ToList();
+        for (var end = now + 25; everyone[2].Role != Role.Star && now < end;) Pass(0.1);
+        for (var end = now + 10; !everyone[2].Arrived && now < end;) Pass(0.1);
+        var tv = studio.Screen!.Value.Spot;
+        Must(everyone[2].X + Pet.W / 2 < tv.Left || everyone[2].X + Pet.W / 2 > tv.Right, "a latecomer sits outside the TV");
+        Wrap("a show with a latecomer");
     }
 
     static void Fights()

@@ -16,6 +16,9 @@ public sealed record Show(string Name, string Title, string Wall, string Floor, 
 {
     public int Cast => Costumes.Length;
 
+    // The button that keeps shows coming. It isn't a show itself.
+    public static readonly Show Infinite = new("Infinite TV", "SHOWS FOREVER", "#d9d2ff", "#9c82cf", "#d3bfff", [".....", ".K.K.", "K.K.K", ".K.K.", "....."], ["", ""]);
+
     public static readonly Show[] All =
     [
         new("Cooking", "COOKING WITH CHAOS", "#ffe9c9", "#e0a872", "#ffd49a", ["K.K.K", "K.K.K", "KKKKK", "..K..", "..K.."], ["Chef hat", ""],

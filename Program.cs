@@ -23,6 +23,14 @@ public static class Program
             return 0;
         }
 
+        if (args is ["--episodes", .. var words])
+        {
+            var shows = Show.All.OrderBy(_ => Random.Shared.Next()).Take(4);
+            foreach (var episode in Task.Run(() => Writers.Write(shows, string.Join(' ', words), Console.Out.WriteLine)).GetAwaiter().GetResult())
+                Console.Out.WriteLine($"\n=== {episode.Show.Name}\n{episode.Script}");
+            return 0;
+        }
+
         // Opening the exe again brings up the running critter's menu instead of a second critter.
         using var again = new EventWaitHandle(false, EventResetMode.AutoReset, "DesktopCritters.OpenMenu", out var first);
         if (!first)
