@@ -1,0 +1,29 @@
+<Window x:Class="DesktopCritters.ChatWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Ask Fo" WindowStyle="None" AllowsTransparency="True" Background="Transparent" Topmost="True" ShowInTaskbar="False" ResizeMode="NoResize" Width="408" Height="488" FontFamily="Segoe UI" FontSize="14">
+  <Border Margin="14" CornerRadius="22" Background="{DynamicResource Night}" BorderBrush="{DynamicResource Pink}" BorderThickness="2">
+    <Border.Effect><DropShadowEffect BlurRadius="14" ShadowDepth="3" Opacity="0.3"/></Border.Effect>
+    <DockPanel Margin="12">
+      <DockPanel x:Name="Header" DockPanel.Dock="Top" Background="Transparent" Margin="0,0,0,10">
+        <Button x:Name="CloseButton" DockPanel.Dock="Right" Style="{StaticResource Item}" Padding="9,3" Content="✕" AutomationProperties.Name="Close chat"/>
+        <CheckBox x:Name="DarkMode" DockPanel.Dock="Right" Style="{StaticResource Item}" Padding="8,3" Content="☾" FontFamily="Segoe UI Symbol" ToolTip="Dark mode" AutomationProperties.Name="Dark mode"/>
+        <Image x:Name="Face" Width="40" Height="30" RenderOptions.BitmapScalingMode="NearestNeighbor"/>
+        <TextBlock x:Name="NameLabel" Margin="10,0" VerticalAlignment="Center" Foreground="{DynamicResource Ink}" FontWeight="SemiBold" FontSize="16"/>
+      </DockPanel>
+      <Border DockPanel.Dock="Bottom" CornerRadius="16" Background="{DynamicResource Dusk}" Margin="0,10,0,0" Padding="12,6,6,6">
+        <DockPanel>
+        <Button x:Name="SendButton" DockPanel.Dock="Right" Style="{StaticResource Solid}" Background="{DynamicResource Pink}" Padding="12,4" Content="♥" ToolTip="Send" AutomationProperties.Name="Send"/>
+        <Grid VerticalAlignment="Center">
+          <TextBlock x:Name="Hint" Text="Ask Fo, or say &quot;open Spotify&quot;" Foreground="{DynamicResource Dim}" Margin="2,0" IsHitTestVisible="False"/>
+          <TextBox x:Name="Entry" Background="Transparent" Foreground="{DynamicResource Ink}" CaretBrush="{DynamicResource Ink}" BorderThickness="0" AutomationProperties.Name="Message"/>
+        </Grid>
+        </DockPanel>
+      </Border>
+      <StackPanel x:Name="Confirm" DockPanel.Dock="Bottom" Orientation="Horizontal" Margin="0,10,0,0" Visibility="Collapsed">
+        <Button x:Name="Allow" Style="{StaticResource Solid}" Background="{StaticResource Mint}" Content="Allow"/>
+        <Button x:Name="Deny" Style="{StaticResource Solid}" Background="{DynamicResource Pink}" Content="Deny" Margin="8,0,0,0"/>
+      </StackPanel>
+      <TextBlock x:Name="Busy" DockPanel.Dock="Bottom" Text="thinking..." Foreground="{DynamicResource Peri}" Margin="4,8,0,0" Visibility="Collapsed"/>
+      <ScrollViewer x:Name="Scroll" VerticalScrollBarVisibility="Auto"><StackPanel x:Name="Log" Margin="0,0,6,0"/></ScrollViewer>
+    </DockPanel>
+  </Border>
+</Window>

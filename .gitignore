@@ -1,11 +1,9 @@
-__pycache__/
 bin/
 obj/
 dist/
-skins/*.png
-critter.txt
-no-peeking.txt
-startup-asked.txt
+.vs/
+*.exe
+skins/
 fo_key*
 *.key
 .env

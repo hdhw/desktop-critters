@@ -1,42 +1,50 @@
 # desktop critters
 
-Tiny pixel pets that live on your Windows desktop, powered by [Fo](https://wajo.ai).
+Tiny pixel pets that live on your Windows desktop, powered by [Fo](https://wajo.ai). One .exe, nothing else to install.
 
-![All the critters](docs/critters.gif)
+![All 30 critters](docs/critters.gif)
 
 You can throw them.
 
 ![A critter being thrown](docs/throw.gif)
 
-![Walking, jumping, being petted, falling and napping](docs/tricks.gif)
+![Walking, jumping, being petted, dancing, falling, getting dizzy, yawning and napping](docs/tricks.gif)
+
+## Get one
+
+Download `DesktopCritters.exe` from Releases and double-click it. It needs 64-bit Windows 10 or 11. The first time, it asks whether to start with Windows.
+
+The exe isn't signed, so Windows may warn you the first time you open it.
 
 ## What they do
 
 - **Click** for a hop, **rub** with the mouse for hearts, **drag** to carry, **swing and let go** to throw.
+- Their eyes follow your cursor, and now and then they dance, yawn, sneeze or twirl.
 - After a minute away they roam your screen. Come back and they panic and jump at your cursor.
-- **Double-click** to chat with Fo. "Open Spotify" or "Head to google.com" happen right away. For anything else on your PC, you see the command and it only runs if you click Allow.
-- **Right-click** to pick a critter, mute it, or change the settings.
+- **Right-click** to pick a critter, mute it, or change the settings. Opening the exe again also brings up the menu.
 
-## Setup
+## Chat with Fo
 
-You need Windows 10 or 11, [Python 3.12+](https://www.python.org/downloads/) and the [.NET 10 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/10.0).
+![The chat in light and dark mode](docs/chat.png)
 
-1. Download the zip from Releases, unzip it, and double-click `pet.pyw`. The first time, it asks whether to start with Windows.
-2. To use Fo, put your own Wajo API key in `%APPDATA%\claude-pet\fo_key.txt`. Never put it in this folder.
-3. For screen teasing, install [cloudflared](https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/downloads/).
+**Double-click** a critter to chat. The moon button turns on dark mode. The first time, paste in your own Wajo API key. It's saved in plain text in `%APPDATA%\claude-pet` on your PC.
 
-From source, build the menu first with the .NET 10 SDK: `dotnet build -c Release panel`
+"Open Spotify" or "Head to google.com" happen right away. For anything else on your PC, you see the command and it only runs if you click Allow.
 
 ## Screen peeking
 
-Every 10 to 20 minutes the pet says "\*peeks\*", takes a screenshot of the monitor you're using, and lets Fo see it through a random Cloudflare link that lasts 90 seconds at most. Fo sees everything on that monitor. It only happens if you've added a Fo key, and you can turn it off in the right-click menu.
+Every 10 to 20 minutes the pet says "\*peeks\*", takes a screenshot of the monitor you're using, and lets Fo see it through a random Cloudflare link that lasts 90 seconds at most. Fo sees everything on that monitor. This needs a Fo key and [cloudflared](https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/downloads/), and you can turn it off in the right-click menu.
 
 ## Add your own
 
 Right-click and pick **+ Add your own critter**, then choose any picture. A plain background is cut out for you. Busy photo backgrounds are left alone, so those work best with the background already removed.
 
-Your critters stay on your PC in `skins/`, which git ignores. Delete a file there to remove its critter.
+Your critters stay on your PC in `%APPDATA%\claude-pet\skins`. Delete a file there to remove its critter.
 
 ## For tinkering
 
-`python pet.pyw --check` runs the self-check. `python tools/make_gifs.py` redraws the GIFs (needs Pillow).
+You need the .NET 10 SDK.
+
+- `dotnet publish -c Release -o dist` builds the exe.
+- `DesktopCritters.exe --check` runs the self-check. It exits with 0 if all is well.
+- `DesktopCritters.exe --previews <folder>` draws the frames for the pictures above.

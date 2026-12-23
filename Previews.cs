@@ -1,0 +1,118 @@
+using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
+
+namespace DesktopCritters;
+
+// Draws the README's animation frames with the pet's real code, without capturing the screen.
+public static class Previews
+{
+    const int Fps = 15;
+    static readonly Brush Ink = new SolidColorBrush(Color.FromRgb(0x4a, 0x3f, 0x6b)), Paper = new SolidColorBrush(Color.FromRgb(0xff, 0xf6, 0xfb));
+
+    static void Shoot(FrameworkElement scene, string path)
+    {
+        scene.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+        scene.Arrange(new Rect(scene.DesiredSize));
+        scene.UpdateLayout();
+        var image = new RenderTargetBitmap((int)(scene.ActualWidth + scene.Margin.Left + scene.Margin.Right), (int)(scene.ActualHeight + scene.Margin.Top + scene.Margin.Bottom), 96, 96, PixelFormats.Pbgra32);
+        image.Render(scene);
+        var encoder = new PngBitmapEncoder();
+        encoder.Frames.Add(BitmapFrame.Create(image));
+        using var file = File.Create(path);
+        encoder.Save(file);
+    }
+
+    static Pose Still(string name, double now) => new()
+    {
+        Name = name, Stride = -1, Wide = 1 - Math.Sin(now * 2.4) * 0.03, Tall = 1 + Math.Sin(now * 2.4) * 0.03, Glow = (int)(now * 1.8) % 2 == 0, Text = "", Pop = 1, Shadow = true,
+    };
+
+    static void Grid(string folder, string title, int columns, double height, int frames, (string Label, Func<double, int, Pose> Pose)[] cells)
+    {
+        var views = cells.Select(_ => new PetView()).ToArray();
+        var sheet = new UniformGrid { Columns = columns, Background = Paper };
+        for (var i = 0; i < cells.Length; i++)
+        {
+            var cell = new Canvas { Width = Pet.W, Height = height, ClipToBounds = true };
+            Canvas.SetTop(views[i], height - 30 - Pet.H);
+            var label = new TextBlock { Text = cells[i].Label, Width = Pet.W, TextAlignment = TextAlignment.Center, FontWeight = FontWeights.Bold, FontSize = 14, Foreground = Ink };
+            Canvas.SetTop(label, height - 26);
+            cell.Children.Add(views[i]);
+            cell.Children.Add(label);
+            sheet.Children.Add(cell);
+        }
+        for (var f = 0; f < frames; f++)
+        {
+            for (var i = 0; i < cells.Length; i++) views[i].Show(cells[i].Pose((double)f / Fps, f));
+            Shoot(sheet, Path.Combine(folder, $"{title}_{f:000}.png"));
+        }
+    }
+
+    static Pose Walk(string name, double now) => Still(name, now) with { Stride = (int)(now * 7) % 4, Lift = (int)(now * 7) % 2 * Pet.Px, Flip = true };
+
+    public static void Save(string folder)
+    {
+        Directory.CreateDirectory(folder);
+        Grid(folder, "critters", 6, 120, 45, Critter.All.Select((look, n) => (look.Name, new Func<double, int, Pose>((now, f) =>
+            f >= 30 ? Walk(look.Name, now) : Still(look.Name, now) with { Mood = (f + n * 4) % 45 < 3 ? Mood.Closed : Mood.Open, LookX = Math.Sin(now * 3) * 0.5 }))).ToArray());
+        Grid(folder, "tricks", 4, 200, 45,
+        [
+            ("walks", (now, _) => Walk("Waddle", now)),
+            ("jumps", (now, _) => { var up = Math.Abs(Math.Sin(now * 7)); return Still("Lily", now) with { Mood = Mood.Happy, Fx = Fx.Hearts, Phase = now % 1, Lift = up * 25, Wide = 1.12 - 0.24 * up, Tall = 0.85 + 0.3 * up }; }),
+            ("loves pets", (now, _) => Still("Rusty", now) with { Mood = Mood.Happy, Fx = Fx.Hearts, Phase = now / 1.5 % 1, Text = "prrrr" }),
+            ("dances", (now, _) => Still("Avo", now) with { Mood = Mood.Happy, Fx = Fx.Notes, Phase = now / 3 % 1, Lean = Math.Sin(now * 9) * 1.6, Lift = Math.Abs(Math.Sin(now * 9)) * 6, Text = "♪" }),
+            ("falls", (now, f) => Still("Cinder", now) with { Mood = Mood.Scared, Gasp = true, Rush = true, Flail = f % 4, Wide = 0.9, Tall = 1.15, Text = "aaaaaaaa!", Shadow = false }),
+            ("gets dizzy", (now, _) => Still("Orbit", now) with { Mood = Mood.Dizzy, Fx = Fx.Stars, Phase = now / 3 * Math.Tau / 9 * 4 }),
+            ("yawns", (now, _) => { var up = Math.Max(0, Math.Sin(now * 2)); return Still("Mooni", now) with { Mood = Mood.Closed, Gasp = up > 0.35, Tall = 1 + 0.14 * up, Wide = 1 - 0.06 * up }; }),
+            ("naps", (now, _) => Still("Truffle", now) with { Mood = Mood.Closed, Text = new string('z', 1 + (int)now % 3) }),
+        ]);
+
+        var stage = new Rect(0, 0, 900, 360);
+        var pet = new Pet((_, _) => stage, stage) { Name = "Boba" };
+        pet.Start(0, stage.Bottom - Pet.H);
+        var view = new PetView();
+        var scene = new Canvas { Width = stage.Width, Height = stage.Height, Background = Paper, ClipToBounds = true };
+        scene.Children.Add(view);
+        for (var f = 0; f < 60; f++)
+        {
+            if (f == 8) pet.Press(new(0, 0));
+            if (f == 11) pet.Release();
+            for (var i = 1; i <= 4; i++)
+            {
+                if (f is >= 8 and < 11) pet.Drag(new(((f - 8) * 4 + i) * 26, ((f - 8) * 4 + i) * -20));
+                view.Show(pet.Step((f + i / 4.0) / Fps, 0, new(700, 100)));
+            }
+            Canvas.SetLeft(view, pet.X);
+            Canvas.SetTop(view, pet.Y);
+            Shoot(scene, Path.Combine(folder, $"throw_{f:000}.png"));
+        }
+
+        foreach (var dark in new[] { false, true })
+        {
+            Theme.Apply(dark);
+            var settings = new Settings { Dark = dark };
+            var chat = new ChatWindow(new Pet((_, _) => stage, stage), settings) { Left = -9999, ShowActivated = false };
+            chat.Wear("Rusty", PetView.Icon(Critter.All.First(c => c.Name == "Rusty")));
+            chat.Demo();
+            chat.Show();
+            Dispatch(400);
+            Shoot((FrameworkElement)chat.Content, Path.Combine(folder, dark ? "chat_dark.png" : "chat_light.png"));
+            chat.Hide();
+            var menu = new MenuWindow(settings) { Left = -9999, ShowActivated = false };
+            menu.Fill(Critter.All.Select(c => (c.Name, PetView.Icon(c))), "Rusty", false);
+            menu.Show();
+            Dispatch(100);
+            Shoot((FrameworkElement)menu.Content, Path.Combine(folder, dark ? "menu_dark.png" : "menu_light.png"));
+            menu.Hide();
+        }
+    }
+
+    static void Dispatch(int milliseconds)
+    {
+        var frame = new System.Windows.Threading.DispatcherFrame();
+        var timer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(milliseconds) };
+        timer.Tick += (_, _) => { timer.Stop(); frame.Continue = false; };
+        timer.Start();
+        System.Windows.Threading.Dispatcher.PushFrame(frame);
+    }
+}

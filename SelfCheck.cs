@@ -1,0 +1,127 @@
+using System.Net.Http;
+
+namespace DesktopCritters;
+
+public static class SelfCheck
+{
+    static void Must(bool fine, string what) { if (!fine) throw new InvalidOperationException("Failed: " + what); }
+
+    public static int Run()
+    {
+        try
+        {
+            Sprites();
+            Words();
+            Moves();
+            Cut();
+            Task.Run(Online).GetAwaiter().GetResult();
+            Console.Out.WriteLine("All checks passed");
+            return 0;
+        }
+        catch (Exception error)
+        {
+            Console.Error.WriteLine(error);
+            return 1;
+        }
+    }
+
+    static void Sprites()
+    {
+        Must(Critter.All.Select(c => c.Name).Distinct().Count() == Critter.All.Length, "names are unique");
+        foreach (var look in Critter.All)
+        {
+            Must(look.Sprite.Length == 15 && look.Sprite.All(r => r.Length == 20), look.Name + " is 20x15");
+            Must(look.Sprite.SelectMany(r => r).All(k => k is '.' or 'M' || look.Colors.ContainsKey(k)), look.Name + " has all its colors");
+            Must(!look.Sprite.Any(r => r.Contains('A')) || look.Colors.ContainsKey('B'), look.Name + " has a glow color");
+            Must(look.Eyes.Count() == 2, look.Name + " has two eyes");
+        }
+    }
+
+    static void Words()
+    {
+        Must(Fo.SplitCommand("ok!\n```powershell\nGet-Date\n```") == ("ok!", "Get-Date"), "one command is found");
+        Must(Fo.SplitCommand("just chatting") == ("just chatting", null), "chat has no command");
+        Must(Fo.SplitCommand("```powershell\na\n```\n```powershell\nb\n```").Command == null, "two commands are refused");
+        Must(Fo.Parse("event: message\ndata: {\"result\":{\"structuredContent\":{\"status\":\"complete\"}}}").GetProperty("status").GetString() == "complete", "answers are read");
+        Must(Quick.Parse("Open Calculator!") == ("app", "Calculator"), "open an app");
+        Must(Quick.Parse("Head to, google.com") == ("site", "https://google.com"), "open a site");
+        Must(Quick.Parse("open my downloads folder please") == ("folder", "downloads"), "open a folder");
+        Must(Quick.Parse("open evil.exe") == ("app", "evil.exe"), "files aren't sites");
+        Must(Quick.Parse("head to file:///C:/x") == null && Quick.Parse("how do i open a jar") == null, "other text is left alone");
+        Quick.App[] apps = [new("Uninstall Steam", "1"), new("Steam Support", "2"), new("Steam", "3")];
+        Must(Quick.Pick(apps, "steam")?.AppID == "3" && Quick.Pick(apps[..1], "steam") == null, "the right app is picked");
+        Must(Peek.Tidy("SKIP") == "" && Peek.Tidy("\n\"browsing da web hmmm\"\nmore") == "browsing da web hmmm", "teases are tidied");
+    }
+
+    static void Moves()
+    {
+        var screen = new Rect(0, 0, 1600, 900);
+        var cursor = new Point(500, 500);
+        double now = 0, idle = 0;
+        var pet = new Pet((_, _) => screen, screen);
+        pet.Start(1000, 900 - Pet.H);
+        void Pass(double seconds) { for (var end = now + seconds; now < end;) pet.Step(now += 0.016, idle, cursor); }
+        void Settle() { for (var end = now + 12; pet.Falling && now < end;) Pass(0.016); Must(!pet.Falling && pet.Y == 900 - Pet.H, "it lands on the floor"); }
+
+        Pass(1);
+        pet.Press(new(0, 0));
+        for (var i = 1; i <= 8; i++) { pet.Drag(new(i * 60, i * -30)); Pass(0.016); }
+        pet.Release();
+        double low = pet.X, high = pet.X;
+        while (pet.Falling && now < 30) { Pass(0.016); (low, high) = (Math.Min(low, pet.X), Math.Max(high, pet.X)); }
+        Must(high > 1430 && pet.X < high - 50, "a throw bounces off the wall");
+        Settle();
+
+        pet.Press(new(0, 0)); pet.Drag(new(0, -400)); Pass(0.3); pet.Release(); Pass(0.1);
+        Must(pet.Falling, "a drop falls");
+        var x = pet.X;
+        pet.Press(new(0, 0)); Pass(0.2);
+        Must(!pet.Falling && pet.Y < 700, "it can be caught");
+        pet.Release(); Settle();
+        Must(pet.X == x, "a plain drop goes straight down");
+
+        idle = 90; Pass(8);
+        Must(pet.Roaming && pet.X != x, "it roams while you're away");
+        idle = 0; Pass(0.2);
+        Must(pet.Scared, "it panics when you return");
+        var nearest = double.MaxValue;
+        for (var i = 0; i < 120; i++) { Pass(0.016); nearest = Math.Min(nearest, (cursor - new Point(pet.X + Pet.W / 2, pet.Y + Pet.H - 7 * Pet.Px)).Length); }
+        Must(nearest < 60, "it jumps at the cursor");
+        Settle();
+        idle = 700; Pass(1); idle = 0; Pass(1);
+        Must(!pet.Scared && !pet.Falling, "it wakes calmly from a nap");
+    }
+
+    static void Cut()
+    {
+        var folder = Directory.CreateTempSubdirectory("critter");
+        try
+        {
+            var pixels = Enumerable.Repeat((byte)255, 32 * 32 * 4).ToArray();
+            for (var y = 5; y < 15; y++) for (var i = 8; i < 20; i++) pixels[(y * 32 + i) * 4] = pixels[(y * 32 + i) * 4 + 1] = 0;
+            string source = Path.Combine(folder.FullName, "in.png"), target = Path.Combine(folder.FullName, "out.png");
+            var encoder = new PngBitmapEncoder();
+            encoder.Frames.Add(BitmapFrame.Create(BitmapSource.Create(32, 32, 96, 96, PixelFormats.Bgra32, null, pixels, 128)));
+            using (var file = File.Create(source)) encoder.Save(file);
+            Cutout.Save(source, target);
+            using var result = File.OpenRead(target);
+            var image = BitmapFrame.Create(result, BitmapCreateOptions.None, BitmapCacheOption.OnLoad);
+            Must(image.PixelWidth == 12 && image.PixelHeight == 10, "the background is cut and cropped");
+        }
+        finally { folder.Delete(true); }
+    }
+
+    static async Task Online()
+    {
+        Must((await Shell.Run("if ($true) {\n  'h\u00e9llo'\n}")).Contains("h\u00e9llo"), "PowerShell runs");
+        using var http = new HttpClient();
+        using var server = new PhotoServer([1, 2, 3]);
+        var address = $"http://127.0.0.1:{server.Port}";
+        Must((await http.GetByteArrayAsync(address + server.Path)).Length == 3, "the secret link serves the image");
+        Must((int)(await http.GetAsync(address + "/other.jpg")).StatusCode == 404, "other paths get nothing");
+        server.Dispose();
+        try { await http.GetAsync(address + server.Path); }
+        catch (HttpRequestException) { return; }
+        Must(false, "the link dies when closed");
+    }
+}
