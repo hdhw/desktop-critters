@@ -92,26 +92,30 @@ public static class Previews
         }
 
         var ring = new Rect(0, 0, 900, 230);
-        Pet[] pair = [new((_, _) => ring, ring) { Name = "Rusty" }, new((_, _) => ring, ring) { Name = "Lily" }];
-        PetView[] faces = [new(), new()];
-        var beef = new Beef();
-        var arena = new Canvas { Width = ring.Width, Height = ring.Height, Background = Paper, ClipToBounds = true };
-        for (var i = 0; i < 2; i++)
+        foreach (var name in new[] { "fight", "talk" })
         {
-            pair[i].Start(220 + i * 210, ring.Bottom - Pet.H);
-            arena.Children.Add(faces[i]);
-        }
-        beef.Start(pair[0], pair[1], 0, true);
-        for (var f = 0; f < 240 && (beef.Active || f < 5); f++)
-        {
-            for (var i = 1; i <= 4; i++)
+            Pet[] pair = [new((_, _) => ring, ring) { Name = "Rusty" }, new((_, _) => ring, ring) { Name = "Lily" }];
+            PetView[] faces = [new(), new()];
+            var beef = new Beef(new Bonds(new() { ["Lily|Rusty"] = name == "talk" ? 60 : 0 }, () => { }));
+            var arena = new Canvas { Width = ring.Width, Height = ring.Height, Background = Paper, ClipToBounds = true };
+            for (var i = 0; i < 2; i++)
             {
-                var now = (f + i / 4.0) / Fps;
-                beef.Step(now, pair, true);
-                for (var n = 0; n < 2; n++) faces[n].Show(pair[n].Step(now, 0, new(450, 100)));
+                pair[i].Start(220 + i * 210, ring.Bottom - Pet.H);
+                arena.Children.Add(faces[i]);
             }
-            for (var n = 0; n < 2; n++) { Canvas.SetLeft(faces[n], pair[n].X); Canvas.SetTop(faces[n], pair[n].Y); }
-            Shoot(arena, Path.Combine(folder, $"fight_{f:000}.png"));
+            if (name == "talk") beef.StartChat(pair[0], pair[1], 0);
+            else beef.Start(pair[0], pair[1], 0, true);
+            for (var f = 0; f < 240 && (beef.Active || f < 5); f++)
+            {
+                for (var i = 1; i <= 4; i++)
+                {
+                    var now = (f + i / 4.0) / Fps;
+                    beef.Step(now, pair, true);
+                    for (var n = 0; n < 2; n++) faces[n].Show(pair[n].Step(now, 0, new(450, 100)));
+                }
+                for (var n = 0; n < 2; n++) { Canvas.SetLeft(faces[n], pair[n].X); Canvas.SetTop(faces[n], pair[n].Y); }
+                Shoot(arena, Path.Combine(folder, $"{name}_{f:000}.png"));
+            }
         }
 
         foreach (var dark in new[] { false, true })
@@ -126,7 +130,7 @@ public static class Previews
             Shoot((FrameworkElement)chat.Content, Path.Combine(folder, dark ? "chat_dark.png" : "chat_light.png"));
             chat.Hide();
             var menu = new MenuWindow(settings) { Left = -9999, ShowActivated = false };
-            menu.Fill(Critter.All.Select(c => (c.Name, PetView.Icon(c))), new[] { "Rusty", "Bun" }, false);
+            menu.Fill(Critter.All.Select(c => (c.Name, PetView.Icon(c))), new[] { "Rusty", "Bun" }, false, "Rusty is besties with Bun  •  friends with Lily, Avo  •  enemies with Boop");
             menu.Show();
             Dispatch(100);
             Shoot((FrameworkElement)menu.Content, Path.Combine(folder, dark ? "menu_dark.png" : "menu_light.png"));

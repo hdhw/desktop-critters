@@ -8,6 +8,10 @@ You can throw them.
 
 ![A critter being thrown](docs/throw.gif)
 
+They talk to each other, and remember who their friends are.
+
+![Two besties chatting](docs/talk.gif)
+
 They have beef.
 
 ![Two critters staring, brawling in a dust cloud, and making up](docs/fight.gif)
@@ -26,7 +30,8 @@ The exe isn't signed, so Windows may warn you the first time you open it.
 - Their eyes follow your cursor, and now and then they dance, yawn, sneeze or twirl.
 - Each one has its own trick: bunnies hop, bees fly, the penguin belly-slides, the donut rolls.
 - Sometimes they pull out a food bowl. Click to feed them, or don't. There's no penalty.
-- Bring out up to 6 at once. If one stares at another too weirdly, they may fight, then make up. Pick one up to break it up, or turn on **Play nice** in the menu.
+- Bring out up to 6 at once. They chat, and every pair is somewhere between enemies and besties. Right-click one to see how it feels about the others on screen.
+- If one stares at another too weirdly, they may fight. Most make up, but enemies hold a grudge. Pick one up to break it up, or turn on **Play nice** in the menu.
 - After a minute away they roam your screen. Come back and they panic and jump at your cursor.
 - **Right-click** to choose critters, give a snack, mute them, or change the settings. Opening the exe again also brings up the menu.
 

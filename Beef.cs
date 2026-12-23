@@ -1,15 +1,16 @@
 namespace DesktopCritters;
 
-public enum Role { None, Meet, Stare, Mad, Brawl }
+public enum Role { None, Meet, Chat, Stare, Mad, Brawl }
 
-// Runs at most one squabble at a time: a weird look, maybe a dust cloud, and always making up afterwards.
-public sealed class Beef
+// Runs at most one meeting at a time: a chat, or a weird look that may end in a dust cloud. Bonds.cs remembers how it went.
+public sealed class Beef(Bonds bonds)
 {
-    enum Stage { None, Meeting, Staring, Peace, Brawling, Flying, Sorry }
+    enum Stage { None, Meeting, Chatting, Staring, Peace, Brawling, Flying, Sorry }
 
     static readonly string[] Huh = ["what r u looking at??", "problem???", "why u staring", "excuse me??", "u wanna go??"];
     static readonly string[] Peaceful = ["oh. ur cute", "nvm, nice face", "just admiring u", "u had a crumb"];
     static readonly string[] Hits = ["BONK!", "POW!", "bap bap bap", "SMACK!", "boof!"];
+    static readonly string[] Grudge = ["this isn't over", "hmph!!", "i'll remember this"];
     static readonly string[] Won = ["HAH!", "undefeated", "too easy", "who's tiny now"];
     static readonly string[] Lost = ["ow ow ow", "i let u win", "rematch. later.", "my pixels..."];
 
@@ -19,6 +20,8 @@ public sealed class Beef
     Pet? first, second;
     double since, nextAt = 45, nextHit, middle;
     bool willFight;
+    Chat? chat;
+    int said;
 
     public bool Active => stage != Stage.None;
     public bool Brawling => stage == Stage.Brawling;
@@ -26,9 +29,27 @@ public sealed class Beef
     string Any(string[] lines) => lines[random.Next(lines.Length)];
     void Enter(Stage next, double now) => (stage, since) = (next, now);
 
-    public void Start(Pet starer, Pet other, double now, bool fight)
+    static string News(Tier tier) => tier switch
     {
-        (first, second, willFight) = (starer, other, fight);
+        Tier.Enemies => "we're ENEMIES now",
+        Tier.Rivals => "ur my rival now",
+        Tier.Frenemies => "ur... okay i guess",
+        Tier.Friends => "we're friends now!!",
+        _ => "BESTIES FOREVER <3",
+    };
+
+    // The worse two critters get along, the likelier a meeting starts with a stare instead of a chat.
+    static double StareChance(Tier tier) => tier switch { Tier.Enemies => 0.6, Tier.Rivals => 0.4, Tier.Frenemies => 0.2, Tier.Friends => 0.07, _ => 0.02 };
+
+    public void StartChat(Pet asker, Pet other, double now)
+    {
+        var choices = Chat.All[bonds.Of(asker.Name, other.Name)];
+        Start(asker, other, now, false, choices[random.Next(choices.Length)]);
+    }
+
+    public void Start(Pet starer, Pet other, double now, bool fight, Chat? talk = null)
+    {
+        (first, second, willFight, chat, said) = (starer, other, fight, talk, 0);
         var area = other.Area;
         var side = starer.X < other.X ? -Gap : Gap;
         if (other.X + side < area.Left || other.X + side > area.Right - Pet.W) side = -side;
@@ -42,7 +63,7 @@ public sealed class Beef
     {
         first?.Disengage();
         second?.Disengage();
-        (first, second, nextAt) = (null, null, now + 90 + random.NextDouble() * 150);
+        (first, second, nextAt) = (null, null, now + 45 + random.NextDouble() * 90);
         Enter(Stage.None, now);
     }
 
@@ -50,19 +71,22 @@ public sealed class Beef
     {
         if (stage == Stage.None)
         {
-            if (!allowed || now < nextAt) return;
+            if (now < nextAt) return;
             nextAt = now + 5;
             var free = pets.Where(p => p.Free).OrderBy(_ => random.Next()).ToList();
             if (free.Count < 2) return;
             var starer = free[0];
             // Only critters standing on the same floor of the same screen can meet.
             if (free.Skip(1).FirstOrDefault(p => p.Area == starer.Area && Math.Abs(p.Y - starer.Y) < 2) is { } other)
-                Start(starer, other, now, random.Next(4) != 0);
+            {
+                if (allowed && random.NextDouble() < StareChance(bonds.Of(starer.Name, other.Name))) Start(starer, other, now, random.Next(4) != 0);
+                else if (!starer.Quiet) StartChat(starer, other, now);
+            }
             return;
         }
         Pet a = first!, b = second!;
         // Picking one up, closing one, or going to the menu's play nice switch breaks it up.
-        if (!allowed || !pets.Contains(a) || !pets.Contains(b) || a.Role == Role.None || b.Role == Role.None)
+        if ((!allowed && chat == null) || !pets.Contains(a) || !pets.Contains(b) || a.Role == Role.None || b.Role == Role.None)
         {
             if (stage == Stage.Brawling) foreach (var pet in new[] { a, b }) if (pet.Held) pet.Say("THEY started it!!");
             Stop(now);
@@ -72,7 +96,14 @@ public sealed class Beef
         switch (stage)
         {
             case Stage.Meeting:
-                if (a.Arrived)
+                if (a.Arrived && chat != null)
+                {
+                    var mad = bonds.Of(a.Name, b.Name) == Tier.Enemies;
+                    a.Engage(mad ? Role.Stare : Role.Chat, b.X);
+                    b.Engage(mad ? Role.Stare : Role.Chat, a.X);
+                    Enter(Stage.Chatting, now);
+                }
+                else if (a.Arrived)
                 {
                     a.Engage(Role.Stare, b.X);
                     b.Engage(Role.Meet, a.X);
@@ -80,6 +111,19 @@ public sealed class Beef
                     Enter(Stage.Staring, now);
                 }
                 else if (time > 60) Stop(now);
+                break;
+            case Stage.Chatting:
+                if (time < said * 2.4) break;
+                if (said < chat!.Lines.Length)
+                {
+                    var line = chat.Lines[said].Replace("{a}", a.Name.ToLowerInvariant()).Replace("{b}", b.Name.ToLowerInvariant()).Replace("{food}", Trick.Of(a.Name).Food);
+                    (said++ % 2 == 0 ? a : b).Say(line, 2.2);
+                    break;
+                }
+                var news = bonds.Change(a.Name, b.Name, chat.Feeling);
+                if (chat.Feeling > 0 && bonds.Of(a.Name, b.Name) >= Tier.Friends) { a.Love(); b.Love(); }
+                if (news is { } status) a.Say(News(status), 3);
+                Stop(now);
                 break;
             case Stage.Staring:
                 if (time > 1.4 && b.Role != Role.Mad)
@@ -103,7 +147,7 @@ public sealed class Beef
                 break;
             case Stage.Peace:
                 if (time < 1.4) break;
-                b.Love("aw. sorry <3");
+                b.Love(bonds.Change(a.Name, b.Name, 6) is { } kinder ? News(kinder) : "aw. sorry <3");
                 a.Love();
                 Stop(now);
                 break;
@@ -119,12 +163,18 @@ public sealed class Beef
                 }
                 if (time < 3.4) break;
                 var aWins = random.Next(2) == 0;
+                bonds.Change(a.Name, b.Name, -12);
                 a.Launch(left * (aWins ? 60 : 130) * Pet.Px, Any(aWins ? Won : Lost));
                 b.Launch(-left * (aWins ? 130 : 60) * Pet.Px, Any(aWins ? Lost : Won));
                 Enter(Stage.Flying, now);
                 break;
             case Stage.Flying:
                 if (a.Falling || b.Falling) since = now;
+                else if (time > 2.8 && bonds.Of(a.Name, b.Name) == Tier.Enemies)
+                {
+                    b.Say(Any(Grudge));
+                    Stop(now);
+                }
                 else if (time > 2.8)
                 {
                     a.Engage(Role.Meet, b.X);
@@ -135,7 +185,8 @@ public sealed class Beef
                 break;
             case Stage.Sorry:
                 if (time < 2) break;
-                b.Love("friends? <3");
+                bonds.Change(a.Name, b.Name, 4);
+                b.Love("we good? <3");
                 a.Love();
                 Stop(now);
                 break;

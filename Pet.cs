@@ -435,6 +435,7 @@ public sealed class Pet(Func<double, double, Rect> workArea, Rect screens)
         var glance = new Point(Snap(look.X / reach * 0.6, 5), Snap(look.Y / reach * 0.5, 5));
         if (!airborne && !walking && love >= 1)
         {
+            if (Role == Role.Chat) glance = new(flip ? 0.6 : -0.6, 0);
             if (Role is Role.Stare or Role.Mad) (mood, glance) = (Role == Role.Stare ? Mood.Stare : Mood.Angry, new(flip ? 0.6 : -0.6, 0));
             if (Role == Role.Mad) lean = Math.Sin(now * 40) * 0.4;
             if (Role == Role.Brawl) (mood, fx, phase, lean, lift, wide) = (Mood.Angry, Fx.Cloud, (int)(now * 12) % 1000, Math.Sin(now * 33) * 3, Math.Abs(Math.Sin(now * 21)) * 14, 1);

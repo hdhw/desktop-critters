@@ -119,7 +119,9 @@ public static class SelfCheck
         Pet a = new((_, _) => screen, screen) { Name = "Rusty" }, b = new((_, _) => screen, screen) { Name = "Bun" };
         a.Start(200, floor); b.Start(1000, floor);
         Pet[] pets = [a, b];
-        var beef = new Beef();
+        var scores = new Dictionary<string, int>();
+        var bonds = new Bonds(scores, () => { });
+        var beef = new Beef(bonds);
         bool brawled = false, close = false, nice = true;
         void Pass(double seconds)
         {
@@ -134,12 +136,30 @@ public static class SelfCheck
         }
         void Finish(string what) { for (var end = now + 60; beef.Active && now < end;) Pass(0.1); Must(!beef.Active && pets.All(p => p.Role == Role.None && p.Y == floor && p.X >= -60 && p.X <= 1440), what); }
 
+        foreach (var (tier, chats) in Chat.All)
+            foreach (var line in chats.SelectMany(c => c.Lines)) Must(line.Length <= 24, $"\"{line}\" fits a bubble");
+        scores["Bun|Rusty"] = 0;
         beef.Start(a, b, now, true); Finish("a fight ends with both on the floor");
         Must(brawled && close, "they really fight");
+        Must(scores["Bun|Rusty"] == -8, "a fight hurts, sorry helps a little");
         Must(Math.Abs(a.X - b.X) > 80, "a fight knocks them apart");
         brawled = false;
         beef.Start(b, a, now, false); Finish("a weird look can end nicely");
         Must(!brawled, "making peace has no brawl");
+        foreach (var (score, tier) in new[] { (-80, Tier.Enemies), (-30, Tier.Rivals), (0, Tier.Frenemies), (30, Tier.Friends), (80, Tier.Besties) })
+        {
+            scores["Bun|Rusty"] = score;
+            Must(bonds.Of("Rusty", "Bun") == tier && bonds.Of("Bun", "Rusty") == tier, tier + " both ways");
+            beef.StartChat(a, b, now); Finish(tier + " finish their chat");
+            Must(scores["Bun|Rusty"] != score && !brawled, "a chat changes how they feel");
+        }
+        scores["Bun|Rusty"] = 47;
+        Must(bonds.Change("Rusty", "Bun", 5) == Tier.Besties && bonds.Summary("Bun", ["Bun", "Rusty"]) == "Bun is besties with Rusty", "a new status shows up");
+        nice = false;
+        beef.StartChat(a, b, now); Pass(0.1);
+        Must(beef.Active, "play nice still lets them chat");
+        Finish("a chat ends with play nice on");
+        nice = true;
         beef.Start(a, b, now, true);
         for (var end = now + 60; !beef.Brawling && now < end;) Pass(0.1);
         a.Press(new(0, 0)); Pass(0.1);
@@ -149,7 +169,7 @@ public static class SelfCheck
         Must(!beef.Active, "play nice stops it");
         nice = true;
         for (var end = now + 400; !beef.Active && now < end;) Pass(0.1);
-        Must(beef.Active, "fights start on their own");
+        Must(beef.Active, "they meet on their own");
     }
 
     static void Cut()

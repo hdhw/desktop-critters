@@ -8,6 +8,7 @@ public sealed class Settings
     // Version 2.0 saved a single critter under this name.
     public string? Critter { get; set; }
     public List<string> Critters { get; set; } = [];
+    public Dictionary<string, int> Bonds { get; set; } = [];
     public bool PlayNice { get; set; }
     public bool Peek { get; set; } = true;
     public bool Dark { get; set; }

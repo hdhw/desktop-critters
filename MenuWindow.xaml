@@ -5,6 +5,7 @@
     <StackPanel Width="480">
       <Button x:Name="Ask" Style="{StaticResource Solid}" Background="{DynamicResource Pink}" Content="♥ Ask Fo ♥" AutomationProperties.Name="Ask Fo"/>
       <TextBlock Text="Tap to bring critters out or send them home" Foreground="{DynamicResource Dim}" FontSize="12" HorizontalAlignment="Center" Margin="0,8,0,0"/>
+      <TextBlock x:Name="Status" Foreground="{DynamicResource Ink}" TextWrapping="Wrap" TextAlignment="Center" Margin="12,6,12,0"/>
       <ScrollViewer MaxHeight="510" VerticalScrollBarVisibility="Auto" Margin="0,6"><UniformGrid x:Name="Critters" Columns="6"/></ScrollViewer>
       <Button x:Name="Snack" Style="{StaticResource Item}" Content="Give a snack"/>
       <Button x:Name="Add" Style="{StaticResource Item}" Content="+ Add your own critter"/>

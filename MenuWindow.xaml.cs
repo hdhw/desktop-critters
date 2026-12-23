@@ -47,8 +47,9 @@ public partial class MenuWindow : Window
         Boot.Content = "Start with Windows: " + (Boot.IsChecked == true ? "on" : "off");
     }
 
-    public void Fill(IEnumerable<(string Name, ImageSource Icon)> critters, ICollection<string> chosen, bool quiet)
+    public void Fill(IEnumerable<(string Name, ImageSource Icon)> critters, ICollection<string> chosen, bool quiet, string status)
     {
+        Status.Text = status;
         filling = true;
         (Quiet.IsChecked, Nice.IsChecked, Peeking.IsChecked, Boot.IsChecked) = (quiet, settings.PlayNice, settings.Peek, Startup.Enabled);
         Label();

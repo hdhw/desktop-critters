@@ -11,7 +11,8 @@ public sealed class Den
     readonly DispatcherTimer timer = new(DispatcherPriority.Render);
     readonly Dictionary<string, BitmapSource> pictures = [];
     readonly List<PetWindow> windows = [];
-    readonly Beef beef = new();
+    readonly Bonds bonds;
+    readonly Beef beef;
     readonly Settings settings;
     readonly MenuWindow menu;
     readonly ChatWindow chat;
@@ -21,6 +22,8 @@ public sealed class Den
     public Den(Settings settings)
     {
         this.settings = settings;
+        bonds = new Bonds(settings.Bonds, settings.Save);
+        beef = new Beef(bonds);
         FindPictures();
         var names = settings.Critters.Where(Exists).Distinct().Take(Room).ToList();
         if (names.Count == 0) names.Add(pictures.Keys.LastOrDefault() ?? Critter.All[0].Name);
@@ -121,7 +124,7 @@ public sealed class Den
     public void OpenMenu(Pet pet)
     {
         clicked = pet;
-        menu.Fill(Critter.All.Select(c => c.Name).Concat(pictures.Keys).Select(name => (name, Picture(name))), windows.Select(w => w.Pet.Name).ToHashSet(), quiet);
+        menu.Fill(Critter.All.Select(c => c.Name).Concat(pictures.Keys).Select(name => (name, Picture(name))), windows.Select(w => w.Pet.Name).ToHashSet(), quiet, bonds.Summary(pet.Name, windows.Select(w => w.Pet.Name)));
         var spot = Native.Cursor;
         var near = new Rect(pet.X, pet.Y, Pet.W, Pet.H).Contains(spot) ? spot : new Point(pet.X + Pet.W / 2, pet.Y + Pet.H / 2);
         Theme.Place(menu, near.X, near.Y);
