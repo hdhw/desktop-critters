@@ -13,17 +13,22 @@ public sealed class Den
     readonly List<PetWindow> windows = [];
     readonly Bonds bonds;
     readonly Beef beef;
+    readonly Troupe troupe;
     readonly Settings settings;
     readonly MenuWindow menu;
     readonly ChatWindow chat;
     Pet clicked;
     bool quiet;
+    // The last group activity asked for, waiting for whatever is going on to finish.
+    Func<List<Pet>, double, bool>? wanted;
+    double wantedUntil;
 
     public Den(Settings settings)
     {
         this.settings = settings;
         bonds = new Bonds(settings.Bonds, settings.Save);
         beef = new Beef(bonds);
+        troupe = new Troupe(bonds);
         FindPictures();
         var names = settings.Critters.Where(Exists).Distinct().Take(Room).ToList();
         if (names.Count == 0) names.Add(pictures.Keys.LastOrDefault() ?? Critter.All[0].Name);
@@ -32,11 +37,17 @@ public sealed class Den
         foreach (var window in windows) window.Pet.DropIn(window.Pet == clicked ? $"hi {Environment.UserName.ToLowerInvariant()} :3" : "hiii");
 
         chat = new ChatWindow(clicked, settings);
-        menu = new MenuWindow(settings) { Picked = Pick };
+        menu = new MenuWindow(settings) { Picked = Pick, Closet = Closet, Wore = Wear };
         menu.AskFo += () => OpenChat(clicked);
         menu.Fed += () => clicked.Feed();
         menu.Surprised += Surprise;
-        menu.Partied += () => { if (!Beef.Party(windows.Select(w => w.Pet))) clicked.Say("in a sec!"); };
+        menu.Partied += () => Ask((pets, _) => Beef.Party(pets, true));
+        menu.Performed += () => { if (!clicked.Perform()) clicked.Say("in a sec!"); };
+        menu.Played += game =>
+        {
+            if (windows.Count < 2) clicked.Say("i need a friend\nfor that!");
+            else Ask((pets, now) => troupe.Start(game, pets, now, true));
+        };
         menu.Hushed += on => { quiet = on; foreach (var window in windows) window.Pet.Quiet = on; };
         menu.Added += name => { FindPictures(); Pick(name, true); };
 
@@ -49,7 +60,7 @@ public sealed class Den
 
     void Add(string name)
     {
-        var pet = new Pet(Native.WorkArea, new Rect(SystemParameters.VirtualScreenLeft, SystemParameters.VirtualScreenTop, SystemParameters.VirtualScreenWidth, SystemParameters.VirtualScreenHeight)) { Name = name, Quiet = quiet };
+        var pet = new Pet(Native.WorkArea, new Rect(SystemParameters.VirtualScreenLeft, SystemParameters.VirtualScreenTop, SystemParameters.VirtualScreenWidth, SystemParameters.VirtualScreenHeight)) { Name = name, Quiet = quiet, Outfit = Outfit(name) };
         var area = SystemParameters.WorkArea;
         // Takes the free spot nearest the corner, so newcomers don't stand on someone.
         var spots = Enumerable.Range(0, Room).Select(i => area.Right - Pet.W - i * 24 * Pet.Px).Where(x => x >= area.Left).DefaultIfEmpty(area.Left);
@@ -94,6 +105,29 @@ public sealed class Den
         return on;
     }
 
+    // In December everyone starts out in a Santa hat, until they're dressed in something else.
+    string Outfit(string name) => settings.Outfits.TryGetValue(name, out var outfit) ? outfit : DateTime.Today.Month == 12 ? "Santa hat" : "";
+
+    (string, IEnumerable<(string, ImageSource, bool)>) Closet()
+    {
+        var look = Critter.All.FirstOrDefault(c => c.Name == clicked.Name);
+        var worn = Item.Worn(clicked.Outfit).ToHashSet();
+        return (clicked.Name, Item.All.Where(i => look != null || i.Slot == Slot.Head).Select(i => (i.Name, look != null ? PetView.Icon(look, i.Name) : PetView.Icon(i), worn.Contains(i))));
+    }
+
+    void Wear(string item, bool on)
+    {
+        clicked.Outfit = settings.Outfits[clicked.Name] = Item.Change(clicked.Outfit, Item.All.First(i => i.Name == item), on);
+        settings.Save();
+        if (on && clicked.Available) clicked.Say("how do i look??", 3, Sound.Twinkle);
+    }
+
+    void Ask(Func<List<Pet>, double, bool> activity)
+    {
+        (wanted, wantedUntil) = (activity, clock.Elapsed.TotalSeconds + 60);
+        if (beef.Active || troupe.Active) clicked.Say("in a sec!");
+    }
+
     void Surprise()
     {
         var home = Critter.All.Select(c => c.Name).Concat(pictures.Keys).Where(name => windows.All(w => w.Pet.Name != name)).ToList();
@@ -104,7 +138,12 @@ public sealed class Den
     {
         double now = clock.Elapsed.TotalSeconds, idle = Native.IdleSeconds;
         var cursor = Native.Cursor;
-        beef.Step(now, windows.Select(w => w.Pet).ToList(), !settings.PlayNice);
+        var pets = windows.Select(w => w.Pet).ToList();
+        if (now > wantedUntil) wanted = null;
+        // Waits for landings and wobbles too, so nobody is left out.
+        if (wanted != null && !beef.Active && !troupe.Active && !pets.Any(p => p.Falling || p.GettingUp || p.Partying) && wanted(pets, now)) wanted = null;
+        if (!troupe.Active && (wanted == null || beef.Active)) beef.Step(now, pets, !settings.PlayNice);
+        troupe.Step(now, pets, beef.Active);
         foreach (var window in windows) window.Show(window.Pet.Step(now, idle, cursor), pictures.GetValueOrDefault(window.Pet.Name));
         timer.Interval = TimeSpan.FromMilliseconds(windows.Min(w => w.Pet.Delay));
     }

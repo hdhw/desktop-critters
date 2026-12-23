@@ -10,12 +10,13 @@ public sealed class PetView : FrameworkElement
     static readonly Pen Outline = Frozen(new Pen(Pink, 2.5));
     static readonly Typeface Font = new(new FontFamily("Segoe UI"), FontStyles.Normal, FontWeights.Bold, FontStretches.Normal);
     static readonly string[] Heart = ["K.K", "KKK", ".K."], Note = [".KK", ".K.", "KK."], Star = [".K.", "KKK", ".K."], Droplet = [".K.", "KKK", "KKK"], Flame = [".K.", "KK.", "KKK"];
-    static readonly Brush Rain = Paint("#6fc3ff"), Fire = Paint("#ff8a3d"), InkBlot = Paint("#4b4a7d"), Dish = Paint("#ff8fbd"), Rim = Paint("#c9568a"), Dust = Paint("#f6effa"), DustEdge = Paint("#b9a8d0"), Film = Paint("#50c9efff");
+    static readonly Brush Rain = Paint("#6fc3ff"), Fire = Paint("#ff8a3d"), InkBlot = Paint("#4b4a7d"), Dish = Paint("#ff8fbd"), Rim = Paint("#c9568a"), Dust = Paint("#f6effa"), DustEdge = Paint("#b9a8d0"), Film = Paint("#50c9efff"), Stem = Paint("#6fc97f");
     static readonly Pen Rainbow = Frozen(new Pen(Paint("#9fb8ff"), 1.5));
 
     // Critters stay crisp without smoothing, while the speech bubble and shadow need it.
     readonly DrawingVisual shadow = new(), sprite = new(), bubble = new();
     Pose? drawn;
+    static readonly System.Runtime.CompilerServices.ConditionalWeakTable<BitmapSource, object> HeadTops = [];
 
     public PetView()
     {
@@ -80,6 +81,21 @@ public sealed class PetView : FrameworkElement
         var box = Fit(picture);
         var wiggle = pose.Lean * 0.5 + (pose.Stride >= 0 ? Sway(pose.Stride) : pose.Mood == Mood.Scared ? Sway(pose.Flail) * 0.5 : 0);
         dc.DrawImage(picture, Rect.Offset(box, wiggle, 0));
+        // Nobody knows where a picture's face is, so pictures only wear hats.
+        foreach (var hat in Item.Worn(pose.Outfit).Where(i => i.Slot == Slot.Head))
+            hat.Draw((x, y, w, h, brush) => dc.DrawRectangle(brush, null, new Rect(x, y, w, h)), 10 + wiggle, box.Top + box.Height * HeadTop(picture) + 0.8 - hat.Art.Length);
+    }
+
+    // How far down the picture its middle starts, from 0 to 1.
+    static double HeadTop(BitmapSource picture)
+    {
+        if (HeadTops.TryGetValue(picture, out var known)) return (double)known;
+        var pixels = new FormatConvertedBitmap(picture, PixelFormats.Bgra32, null, 0);
+        var column = new byte[picture.PixelHeight * 4];
+        pixels.CopyPixels(new Int32Rect(picture.PixelWidth / 2, 0, 1, picture.PixelHeight), column, 4, 0);
+        var top = Math.Max(0, Enumerable.Range(0, picture.PixelHeight).FirstOrDefault(y => column[y * 4 + 3] > 128)) / (double)picture.PixelHeight;
+        HeadTops.Add(picture, top);
+        return top;
     }
 
     static int Sway(int step) => (step % 4) switch { 1 => 1, 3 => -1, _ => 0 };
@@ -112,6 +128,30 @@ public sealed class PetView : FrameworkElement
             }
         }
         DrawFace(Block, pose, look);
+        DrawOutfit(Block, pose, look);
+    }
+
+    static void DrawOutfit(Action<double, double, double, double, Brush> block, Pose pose, Critter look)
+    {
+        var worn = Item.Worn(pose.Outfit);
+        if (pose.Mood == Mood.Cool) worn = worn.Where(i => i.Slot != Slot.Face).Append(Item.All.First(i => i.Name == "Shades"));
+        var eyes = look.Eyes.ToArray();
+        var middle = eyes.Average() + 1;
+        foreach (var item in worn)
+        {
+            if (item.Slot == Slot.Head)
+            {
+                // Hats sit just below the top of the head, but never over the eyes.
+                var top = Array.FindIndex(look.Sprite, row => row[(int)middle] != '.');
+                item.Draw(block, middle, Math.Min(top + 0.8, look.EyeRow - 1) - item.Art.Length);
+            }
+            else if (item.Slot == Slot.Neck) item.Draw(block, middle, Math.Min((look.Mouth?.Y ?? look.EyeRow + 3) + 1.6, 14.0 - item.Art.Length + 1));
+            else
+            {
+                block(eyes[0] + 2, look.EyeRow + 0.4, eyes[1] - eyes[0] - 2, 0.6, item.Name == "Specs" ? Gold : item.Name == "Shades" ? Dark : Dish);
+                foreach (var x in eyes) item.Draw(block, x + 1, look.EyeRow + 1 - item.Art.Length / 2.0);
+            }
+        }
     }
 
     static void DrawFace(Action<double, double, double, double, Brush> block, Pose pose, Critter look)
@@ -192,6 +232,38 @@ public sealed class PetView : FrameworkElement
                 dc.DrawEllipse(Film, Rainbow, spot, 4 + rise * 7, 4 + rise * 7);
                 dc.DrawRectangle(White, null, new Rect(spot.X - 3 - rise * 2, spot.Y - 3 - rise * 2, 3, 3));
             }
+            if (pose.Fx == Fx.Juggle)
+            {
+                var toss = (pose.Phase * 0.9 + i / 3.0) % 1;
+                dc.DrawRectangle(i == 0 ? Pink : i == 1 ? Gold : Rain, null, new Rect(W / 2 - 52 + 104 * toss - 5, 128 - Math.Sin(toss * Math.PI) * 62, 10, 10));
+            }
+            if (pose.Fx == Fx.Umbrella)
+            {
+                for (var d = 0; d < 3; d++)
+                {
+                    // Drops over the umbrella stop there, the others reach the floor.
+                    var fall = (pose.Phase * 1.3 + (i * 3 + d) * 0.29) % 1;
+                    double dropX = 26 + (i * 3 + d) * 20, stop = Math.Abs(dropX - W / 2) < 56 ? 78 : H - 8;
+                    dc.DrawRectangle(Rain, null, new Rect(dropX, 34 + fall * (stop - 34), 3, 8));
+                }
+                if (i < 2) continue;
+                dc.DrawRectangle(Rim, null, new Rect(W / 2 + 38, 100, 4, 58));
+                for (var r = 0; r < 4; r++) dc.DrawRectangle(r == 3 ? Rim : Dish, null, new Rect(W / 2 - 26 - r * 10, 78 + r * 6, 52 + r * 20, 6.3));
+            }
+            if (pose.Fx == Fx.Flower && i == 0)
+            {
+                double fx = W / 2 + (pose.Flip ? 54 : -54), fy = 128;
+                dc.DrawRectangle(Stem, null, new Rect(fx - 2, fy, 4, 34));
+                foreach (var (px, py) in new[] { (-8, 0), (8, 0), (0, -8), (0, 8) }) dc.DrawRectangle(Pink, null, new Rect(fx - 5 + px, fy - 5 + py, 10, 10));
+                dc.DrawRectangle(Gold, null, new Rect(fx - 4, fy - 4, 8, 8));
+            }
+            if (pose.Fx == Fx.Balloon && i == 0)
+            {
+                dc.DrawRectangle(DustEdge, null, new Rect(W / 2 + 19, 58, 2, 62));
+                dc.DrawEllipse(Dish, null, new Point(W / 2 + 20, 34), 22, 26);
+                dc.DrawRectangle(Dish, null, new Rect(W / 2 + 16, 58, 8, 5));
+                dc.DrawRectangle(White, null, new Rect(W / 2 + 7, 20, 6, 9));
+            }
             if (pose.Fx == Fx.Butterfly && i == 0)
             {
                 // It circles for a while, then lands on the critter's head.
@@ -264,14 +336,26 @@ public sealed class PetView : FrameworkElement
         dc.Pop();
     }
 
-    public static ImageSource Icon(Critter look)
+    public static ImageSource Icon(Item item)
+    {
+        var picture = new DrawingGroup();
+        RenderOptions.SetEdgeMode(picture, EdgeMode.Aliased);
+        using (var dc = picture.Open())
+        {
+            dc.DrawRectangle(System.Windows.Media.Brushes.Transparent, null, new Rect(-8, -4, 16, 12));
+            item.Draw((x, y, w, h, brush) => dc.DrawRectangle(brush, null, new Rect(x, y, w, h)), 0, 0);
+        }
+        return Frozen(new DrawingImage(picture));
+    }
+
+    public static ImageSource Icon(Critter look, string outfit = "")
     {
         var picture = new DrawingGroup();
         RenderOptions.SetEdgeMode(picture, EdgeMode.Aliased);
         using (var dc = picture.Open())
         {
             dc.DrawRectangle(System.Windows.Media.Brushes.Transparent, null, new Rect(0, 0, 20, 15));
-            DrawCritter(dc, new Pose { Name = look.Name, Stride = -1 }, look with { Tail = false });
+            DrawCritter(dc, new Pose { Name = look.Name, Stride = -1, Outfit = outfit }, look with { Tail = false });
         }
         return Frozen(new DrawingImage(picture));
     }

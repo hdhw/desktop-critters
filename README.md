@@ -8,6 +8,14 @@ You can throw them.
 
 ![A critter being thrown](docs/throw.gif)
 
+They stack up. It never lasts.
+
+![Critters climbing into a tower that topples](docs/tower.gif)
+
+They have outfits.
+
+![Critters in hats, glasses, scarves and bow ties](docs/wardrobe.gif)
+
 They make noises, talk to each other, and remember who their friends are.
 
 ![Two besties chatting](docs/talk.gif)
@@ -32,6 +40,8 @@ The exe isn't signed, so Windows may warn you the first time you open it.
 - Sometimes they pull out a food bowl. Click to feed them, or don't. There's no penalty.
 - Bring out up to 12 at once, or let the menu surprise you. They cuddle with friends and throw dance parties. They chat, and every pair is somewhere between enemies and besties. Right-click one to see how it feels about the others on screen.
 - If one stares at another too weirdly, they may fight. Most make up, but enemies hold a grudge. Pick one up to break it up, or turn on **Play nice** in the menu.
+- Right-click one and pick **Dress up** for hats, glasses and neckwear. In December they start out in Santa hats. Your own pictures can wear hats too.
+- **Do something!**, **Dance party**, **Critter tower**, **Parade** and **Play tag** in the menu make things happen right away. They also do it all on their own.
 - After a minute away they roam your screen. Come back and they panic and jump at your cursor.
 - **Right-click** to choose critters, give a snack, turn off their noises, mute them completely, or change the settings. Opening the exe again also brings up the menu.
 

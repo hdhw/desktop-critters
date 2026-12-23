@@ -9,6 +9,8 @@ public sealed class Settings
     public string? Critter { get; set; }
     public List<string> Critters { get; set; } = [];
     public Dictionary<string, int> Bonds { get; set; } = [];
+    // What each critter wears, as item names with commas. Critters that were never dressed aren't listed.
+    public Dictionary<string, string> Outfits { get; set; } = [];
     public bool Sounds { get; set; } = true;
     public bool PlayNice { get; set; }
     public bool Peek { get; set; } = true;

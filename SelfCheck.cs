@@ -14,6 +14,7 @@ public static class SelfCheck
             Words();
             Moves();
             Fights();
+            Games();
             Cut();
             Task.Run(Online).GetAwaiter().GetResult();
             Console.Out.WriteLine("All checks passed");
@@ -132,6 +133,60 @@ public static class SelfCheck
             Must(!pet.Traveling && pet.Y == 900 - Pet.H && pet.X >= 0 && pet.X <= 1600 - Pet.W, name + " finishes its trick on screen");
             Must(pet.X != from || !Trick.Of(name).Travels, name + " goes somewhere");
         }
+    }
+
+    static void Games()
+    {
+        var screen = new Rect(0, 0, 1600, 900);
+        double now = 0, floor = 900 - Pet.H, highest = 900;
+        var pets = new[] { "Bao", "Moo", "Axie", "Koko", "Baa", "Flan" }.Select((name, i) =>
+        {
+            var pet = new Pet((_, _) => screen, screen) { Name = name };
+            pet.Start(i * 200, floor);
+            return pet;
+        }).ToList();
+        var troupe = new Troupe(new Bonds([], () => { }));
+        void Pass(double seconds)
+        {
+            for (var end = now + seconds; now < end;)
+            {
+                troupe.Step(now += 0.016, pets, false);
+                foreach (var pet in pets) pet.Step(now, 0, new(0, 0));
+                highest = Math.Min(highest, pets.Min(p => p.Y));
+            }
+        }
+        void Settle(string what)
+        {
+            for (var end = now + 70; (troupe.Active || pets.Any(p => p.Falling || p.GettingUp || p.Y != floor)) && now < end;) Pass(0.1);
+            Must(!troupe.Active && pets.All(p => p.Role == Role.None && p.Y == floor && p.X >= -60 && p.X <= 1440), what + ": " + string.Join(" ", pets.Select(p => $"{p.Role}@{p.X:0},{p.Y - floor:0}")));
+        }
+        void Begin(Game game) { for (var end = now + 60; !troupe.Start(game, pets, now, true) && now < end;) Pass(0.1); Must(troupe.Active, game + " starts"); }
+
+        Pass(0.1);
+        Begin(Game.Tower); Settle("a tower ends with everyone on the floor");
+        Must(highest <= floor - 4 * 12 * Pet.Px, "five critters stack up");
+        Begin(Game.Tower);
+        for (var end = now + 60; !troupe.Climbed && now < end;) Pass(0.1);
+        var top = pets.MinBy(p => p.Y)!;
+        top.Press(new(0, 0)); Pass(0.1);
+        Must(!troupe.Active, "grabbing one ends the tower");
+        top.Release(); Settle("everyone falls down safely");
+        Begin(Game.Parade); Settle("a parade ends");
+        Must(pets.Max(p => p.X) > 1300, "a parade crosses the screen");
+        Begin(Game.Tag); Settle("tag ends");
+
+        var solo = pets[0];
+        for (var i = 0; i < 40; i++)
+        {
+            for (var end = now + 60; !(solo.Available && solo.Free) && now < end;) Pass(0.1);
+            solo.ShowAll(i); Pass(6.5);
+            for (var end = now + 20; (solo.Falling || solo.GettingUp || solo.Y != floor) && now < end;) Pass(0.1);
+            Must(solo.Y == floor && solo.X >= 0 && solo.X <= 1380, "quirk " + i + " ends on the floor");
+        }
+
+        var outfit = Item.Change("Santa hat,Scarf", Item.All.First(i => i.Name == "Crown"), true);
+        Must(Item.Worn(outfit).Select(i => i.Name).Order().SequenceEqual(["Crown", "Scarf"]), "a new hat replaces the old one");
+        Must(Item.Change(outfit, Item.All.First(i => i.Name == "Scarf"), false) == "Crown", "things come off");
     }
 
     static void Fights()

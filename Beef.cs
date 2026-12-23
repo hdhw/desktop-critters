@@ -1,6 +1,6 @@
 namespace DesktopCritters;
 
-public enum Role { None, Meet, Chat, Cuddle, Stare, Mad, Brawl }
+public enum Role { None, Meet, Chat, Cuddle, Stare, Mad, Brawl, Tower, Wobble }
 
 // Runs at most one meeting at a time: a chat, or a weird look that may end in a dust cloud. Bonds.cs remembers how it went.
 public sealed class Beef(Bonds bonds)
@@ -49,9 +49,9 @@ public sealed class Beef(Bonds bonds)
     };
 
     // Everyone free dances to one song. Answers whether there was anyone to dance.
-    public static bool Party(IEnumerable<Pet> pets)
+    public static bool Party(IEnumerable<Pet> pets, bool asked = false)
     {
-        var dancers = pets.Where(p => p.Free).ToList();
+        var dancers = pets.Where(p => asked ? p.Available : p.Free).ToList();
         foreach (var pet in dancers) pet.Party();
         dancers.FirstOrDefault()?.Say("PARTY!!!", 3, Sound.Song);
         return dancers.Count > 0;

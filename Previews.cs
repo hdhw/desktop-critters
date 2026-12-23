@@ -65,6 +65,10 @@ public static class Previews
             ("meets a butterfly", (now, _) => Still("Bao", now) with { Mood = Mood.Adore, LookY = -0.4, LookX = Math.Cos(now * 2.4) * 0.6, Fx = Fx.Butterfly, Phase = now / 3 }),
             ("begs", (now, _) => Still("Hamlet", now) with { Mood = Mood.Adore, Bowl = 1, Lift = Math.Abs(Math.Sin(now * 5)) * 5, Text = "truffles pls?" }),
             ("parties", (now, _) => Still("Flan", now) with { Mood = Mood.Happy, Fx = Fx.Notes, Phase = now / 3 % 1, Lean = Math.Sin(now * 7.85) * 2, Lift = Math.Abs(Math.Sin(now * 7.85)) * 14, Text = "PARTY!!!" }),
+            ("juggles", (now, _) => Still("Moo", now) with { Mood = Mood.Happy, Fx = Fx.Juggle, Phase = now }),
+            ("stays dry", (now, _) => Still("Koko", now) with { Mood = Mood.Happy, Fx = Fx.Umbrella, Phase = now }),
+            ("is cool", (now, _) => Still("Nugget", now) with { Mood = Mood.Cool, Lean = 0.8, Text = "deal with it" }),
+            ("brings a flower", (now, _) => Still("Baa", now) with { Mood = Mood.Adore, Fx = Fx.Flower, Lean = Math.Sin(now * 3) * 0.7, Text = "for u <3" }),
             ("walks", (now, _) => Walk("Nugget", now)),
             ("jumps", (now, _) => { var up = Math.Abs(Math.Sin(now * 7)); return Still("Lily", now) with { Mood = Mood.Happy, Fx = Fx.Hearts, Phase = now % 1, Lift = up * 25, Wide = 1.12 - 0.24 * up, Tall = 0.85 + 0.3 * up }; }),
             ("loves pets", (now, _) => Still("Rusty", now) with { Mood = Mood.Happy, Fx = Fx.Hearts, Phase = now / 1.5 % 1, Text = "prrrr" }),
@@ -74,6 +78,34 @@ public static class Previews
             ("yawns", (now, _) => { var up = Math.Max(0, Math.Sin(now * 2)); return Still("Mooni", now) with { Mood = Mood.Closed, Gasp = up > 0.35, Tall = 1 + 0.14 * up, Wide = 1 - 0.06 * up }; }),
             ("naps", (now, _) => Still("Truffle", now) with { Mood = Mood.Closed, Text = new string('z', 1 + (int)now % 3) }),
         ]);
+
+        string[] models = ["Bun", "Rusty", "Lily", "Bao", "Waddle", "Boop", "Hamlet", "Hoot", "Sprinkle", "Bit", "Koko", "Truffle"];
+        string[] outfits = ["Flowers", "Santa hat,Scarf", "Crown", "Party hat,Bow tie", "Top hat,Bow tie", "Halo", "Chef hat", "Wizard hat,Specs", "Beanie,Hearts", "Shades,Bell", "Big bow", "Specs"];
+        Grid(folder, "wardrobe", 6, 150, 45, models.Select((name, n) => (outfits[n].Replace(",", " + ").ToLowerInvariant(), new Func<double, int, Pose>((now, f) =>
+            Still(name, now) with { Outfit = outfits[n], Mood = (f + n * 4) % 45 < 3 ? Mood.Closed : Mood.Open, LookX = Math.Sin(now * 3) * 0.5 }))).ToArray());
+
+        var yard = new Rect(0, 0, 900, 480);
+        var stack = new[] { "Moo", "Bao", "Axie", "Koko", "Bun" }.Select((name, i) =>
+        {
+            var pet = new Pet((_, _) => yard, yard) { Name = name };
+            pet.Start(20 + i * 160, yard.Bottom - Pet.H);
+            pet.Step(0, 0, new(450, 100));
+            return (Pet: pet, View: new PetView());
+        }).ToList();
+        var troupe = new Troupe(new Bonds([], () => { }));
+        var field = new Canvas { Width = yard.Width, Height = yard.Height, Background = Paper, ClipToBounds = true };
+        foreach (var one in stack) field.Children.Add(one.View);
+        troupe.Start(Game.Tower, stack.Select(o => o.Pet), 0, true);
+        for (var f = 0; f < 270 && (troupe.Active || f < 5); f++)
+        {
+            for (var i = 1; i <= 4; i++)
+            {
+                troupe.Step((f + i / 4.0) / Fps, stack.Select(o => o.Pet).ToList(), false);
+                foreach (var one in stack) one.View.Show(one.Pet.Step((f + i / 4.0) / Fps, 0, new(450, 100)));
+            }
+            foreach (var one in stack) { Canvas.SetLeft(one.View, one.Pet.X); Canvas.SetTop(one.View, one.Pet.Y); }
+            Shoot(field, Path.Combine(folder, $"tower_{f:000}.png"));
+        }
 
         var stage = new Rect(0, 0, 900, 360);
         var pet = new Pet((_, _) => stage, stage) { Name = "Boba" };
@@ -138,6 +170,13 @@ public static class Previews
             menu.Show();
             Dispatch(100);
             Shoot((FrameworkElement)menu.Content, Path.Combine(folder, dark ? "menu_dark.png" : "menu_light.png"));
+            if (dark)
+            {
+                var model = Critter.All.First(c => c.Name == "Bao");
+                menu.Closet = () => ("Bao", Item.All.Select(i => (i.Name, PetView.Icon(model, i.Name), i.Name == "Crown")));
+                menu.Dress.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+                Shoot((FrameworkElement)menu.Content, Path.Combine(folder, "menu_closet.png"));
+            }
             menu.Hide();
         }
     }
