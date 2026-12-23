@@ -1,0 +1,11 @@
+__pycache__/
+bin/
+obj/
+dist/
+skins/*.png
+critter.txt
+no-peeking.txt
+startup-asked.txt
+fo_key*
+*.key
+.env

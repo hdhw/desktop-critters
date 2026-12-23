@@ -1,0 +1,25 @@
+<Window x:Class="Panel.ChatWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Ask Fo" WindowStyle="None" AllowsTransparency="True" Background="Transparent" Topmost="True" ShowInTaskbar="False" ResizeMode="NoResize" Width="408" Height="488" FontFamily="Segoe UI" FontSize="14">
+  <Border Margin="14" CornerRadius="22" Background="{StaticResource Night}" BorderBrush="{StaticResource Pink}" BorderThickness="2">
+    <Border.Effect><DropShadowEffect BlurRadius="14" ShadowDepth="3" Opacity="0.3"/></Border.Effect>
+    <DockPanel Margin="12">
+      <DockPanel x:Name="Header" DockPanel.Dock="Top" Background="Transparent" Margin="0,0,0,10">
+        <Button x:Name="Hide_" DockPanel.Dock="Right" Style="{StaticResource Item}" Padding="9,3" Content="✕" AutomationProperties.Name="Close chat"/>
+        <Image x:Name="Face" Width="40" Height="30" RenderOptions.BitmapScalingMode="NearestNeighbor"/>
+        <TextBlock x:Name="Name_" Margin="10,0" VerticalAlignment="Center" Foreground="{StaticResource Ink}" FontWeight="SemiBold" FontSize="16"/>
+      </DockPanel>
+      <Border DockPanel.Dock="Bottom" CornerRadius="16" Background="{StaticResource Dusk}" Margin="0,10,0,0" Padding="10,8">
+        <Grid>
+          <TextBlock x:Name="Hint" Text="Ask Fo, or say &quot;open Spotify&quot;" Foreground="#75698F" Margin="2,0" IsHitTestVisible="False"/>
+          <TextBox x:Name="Entry" Background="Transparent" Foreground="{StaticResource Ink}" CaretBrush="{StaticResource Ink}" BorderThickness="0" AutomationProperties.Name="Message"/>
+        </Grid>
+      </Border>
+      <StackPanel x:Name="Confirm" DockPanel.Dock="Bottom" Orientation="Horizontal" Margin="0,10,0,0" Visibility="Collapsed">
+        <Button x:Name="Allow" Style="{StaticResource Solid}" Background="{StaticResource Mint}" Content="Allow"/>
+        <Button x:Name="Deny" Style="{StaticResource Solid}" Background="{StaticResource Pink}" Content="Deny" Margin="8,0,0,0"/>
+      </StackPanel>
+      <TextBlock x:Name="Busy" DockPanel.Dock="Bottom" Text="thinking..." Foreground="{StaticResource Peri}" Margin="4,8,0,0" Visibility="Collapsed"/>
+      <ScrollViewer x:Name="Scroll" VerticalScrollBarVisibility="Auto"><StackPanel x:Name="Log" Margin="0,0,6,0"/></ScrollViewer>
+    </DockPanel>
+  </Border>
+</Window>
